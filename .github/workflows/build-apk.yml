@@ -1,0 +1,31 @@
+name: Build MindFlow Android APK
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-java@v4
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+    - uses: gradle/actions/setup-gradle@v3
+      with:
+        gradle-version: '8.4'
+    - run: gradle assembleDebug --stacktrace
+    - run: cp app/build/outputs/apk/debug/app-debug.apk MindFlow.apk
+    - uses: softprops/action-gh-release@v2
+      with:
+        tag_name: v1.0
+        name: MindFlow Android APK
+        files: MindFlow.apk
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
