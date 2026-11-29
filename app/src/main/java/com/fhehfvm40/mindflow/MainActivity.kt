@@ -126,6 +126,7 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
+        webView.clearCache(true)
         webView.loadUrl("https://fhehfvm40.github.io/-/")
     }
 }
