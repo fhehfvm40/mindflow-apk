@@ -1,0 +1,4302 @@
+﻿<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#2563eb" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="MindFlow" />
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<title>MindFlow - 인터랙티브 마인드맵</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --text: #0f172a;
+    --text-sub: #64748b;
+    --border: #e2e8f0;
+    --primary: #2563eb;
+    --primary-light: #eff6ff;
+    --danger: #ef4444;
+    --memo-bg: #fefce8;
+    --memo-border: #fde047;
+    --memo-accent: #ca8a04;
+    --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.08);
+    --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.12);
+    --shadow-lg: 0 16px 36px rgba(15, 23, 42, 0.18);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-top: env(safe-area-inset-top, 0px);
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: none;
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", sans-serif;
+  }
+
+  .topbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: calc(54px + var(--safe-top));
+    padding: var(--safe-top) 10px 0 10px;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    z-index: 40;
+  }
+
+  .map-title-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 6px 10px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    min-width: 0;
+    flex-shrink: 1;
+    max-width: 44vw;
+    cursor: pointer;
+  }
+
+  .map-title-btn span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  @media (max-width: 520px) {
+    .topbar {
+      padding: var(--safe-top) 6px 0 6px;
+      gap: 4px;
+    }
+    .map-title-btn {
+      padding: 5px 7px;
+      font-size: 12.5px;
+      flex: 1;
+      min-width: 0;
+      max-width: none;
+      gap: 4px;
+    }
+    .top-actions {
+      gap: 2px;
+    }
+    .icon-btn {
+      width: 28px;
+      height: 28px;
+    }
+    .icon-btn svg {
+      width: 16px;
+      height: 16px;
+    }
+    .layout-pill {
+      height: 28px;
+      padding: 0 6px;
+      font-size: 11px;
+    }
+  }
+
+  @media (max-width: 480px) {
+    #layout-label {
+      display: none;
+    }
+    .layout-pill {
+      width: 28px;
+      padding: 0;
+      justify-content: center;
+    }
+  }
+
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  .icon-btn:active {
+    background: var(--border);
+  }
+
+  .icon-btn:disabled {
+    opacity: 0.35;
+    pointer-events: none;
+  }
+
+  .layout-pill {
+    height: 34px;
+    padding: 0 9px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+  }
+
+  .layout-pill:active {
+    background: var(--bg);
+  }
+
+  #canvas-viewport {
+    position: fixed;
+    top: calc(54px + var(--safe-top));
+    bottom: calc(64px + var(--safe-bottom));
+    left: 0;
+    right: 0;
+    overflow: hidden;
+    touch-action: none;
+    background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+    background-size: 22px 22px;
+    cursor: grab;
+  }
+
+  #canvas-viewport:active {
+    cursor: grabbing;
+  }
+
+  #world {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+
+  #edges-svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  #nodes-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+
+  .mm-node {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    min-width: 84px;
+    max-width: 220px;
+    padding: 9px 14px;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 2px solid #3b82f6;
+    box-shadow: var(--shadow-sm);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--text);
+    text-align: center;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    cursor: pointer;
+    touch-action: none;
+    z-index: 2;
+  }
+
+  .mm-node.root {
+    font-size: 16px;
+    font-weight: 800;
+    padding: 12px 20px;
+    border-radius: 18px;
+    color: #ffffff;
+    box-shadow: var(--shadow-md);
+  }
+
+  .mm-node.selected {
+    box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.25), var(--shadow-md);
+    z-index: 5;
+  }
+
+  .mm-node.dragging {
+    opacity: 0.78;
+    z-index: 30;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .mm-node.drop-target {
+    box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.4), var(--shadow-md);
+    transform: translate(-50%, -50%) scale(1.08);
+    border-style: dashed;
+    z-index: 25;
+  }
+
+  .mm-node-text {
+    pointer-events: none;
+  }
+
+  .collapse-badge {
+    position: absolute;
+    bottom: -10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #334155;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .memo-badge-btn {
+    position: absolute;
+    top: -11px;
+    right: -11px;
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    background: var(--memo-bg);
+    border: 2px solid var(--memo-accent);
+    color: #854d0e;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+    z-index: 6;
+    padding: 0;
+  }
+
+  .memo-badge-btn.open {
+    background: var(--memo-accent);
+    color: #ffffff;
+  }
+
+  .memo-bubble {
+    position: absolute;
+    width: 224px;
+    background: var(--memo-bg);
+    border: 1.5px solid #eab308;
+    border-radius: 14px;
+    box-shadow: var(--shadow-lg);
+    z-index: 20;
+    color: #422006;
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+
+  .memo-bubble-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 8px;
+    background: #fef08a;
+    border-bottom: 1px solid #fde047;
+    border-radius: 12px 12px 0 0;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .memo-bubble-header:active {
+    cursor: grabbing;
+  }
+
+  .memo-drag-label {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #854d0e;
+  }
+
+  .memo-header-btns {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .memo-mini-btn {
+    border: 1px solid #eab308;
+    background: #ffffff;
+    color: #854d0e;
+    border-radius: 6px;
+    padding: 2px 6px;
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .memo-mini-btn:active {
+    background: #fef9c3;
+  }
+
+  .memo-bubble-body {
+    padding: 9px 10px;
+    user-select: text;
+    word-break: break-word;
+    white-space: pre-wrap;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+
+  .memo-photo-thumb {
+    width: 100%;
+    max-height: 130px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid #fde047;
+    margin-bottom: 6px;
+    display: block;
+    cursor: zoom-in;
+  }
+
+  .memo-bubble-footer {
+    display: flex;
+    justify-content: flex-end;
+    padding: 0 8px 7px 8px;
+  }
+
+  .mode-banner {
+    position: fixed;
+    top: calc(62px + var(--safe-top));
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.78);
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: 999px;
+    pointer-events: none;
+    z-index: 30;
+    white-space: nowrap;
+  }
+
+  .bottom-toolbar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: calc(64px + var(--safe-bottom));
+    padding: 6px 8px calc(6px + var(--safe-bottom)) 8px;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 5px;
+    z-index: 40;
+  }
+
+  .tool-btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    border-radius: 11px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text);
+    cursor: pointer;
+    padding: 2px;
+  }
+
+  .tool-btn:active {
+    background: var(--primary-light);
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+
+  .tool-btn.primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #ffffff;
+  }
+
+  .tool-btn.danger {
+    color: var(--danger);
+  }
+
+  .tool-btn:disabled {
+    opacity: 0.35;
+    pointer-events: none;
+  }
+
+  .sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    z-index: 60;
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    touch-action: auto;
+  }
+
+  .sheet-backdrop.open {
+    display: flex;
+  }
+
+  .sheet-panel {
+    width: 100%;
+    max-width: 540px;
+    background: var(--surface);
+    border-radius: 22px 22px 0 0;
+    padding: 14px 16px calc(18px + var(--safe-bottom)) 16px;
+    box-shadow: var(--shadow-lg);
+    max-height: 88vh;
+    overflow-y: auto;
+    touch-action: pan-y;
+  }
+
+  #edit-sheet {
+    align-items: flex-start;
+    padding: calc(16px + var(--safe-top)) 10px 16px 10px;
+  }
+
+  #edit-sheet .sheet-panel {
+    border-radius: 20px;
+    max-height: 82vh;
+    position: relative;
+  }
+
+  #edit-sheet .sheet-handle,
+  #edit-sheet .sheet-header {
+    cursor: move;
+    touch-action: none;
+  }
+
+  .sheet-handle {
+    width: 38px;
+    height: 4px;
+    border-radius: 99px;
+    background: #cbd5e1;
+    margin: 0 auto 12px auto;
+  }
+
+  .sheet-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  .sheet-title {
+    font-size: 16px;
+    font-weight: 800;
+  }
+
+  .field-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-sub);
+    margin: 10px 0 6px 0;
+  }
+
+  .text-input, .memo-textarea {
+    width: 100%;
+    font-size: 16px;
+    font-family: inherit;
+    padding: 10px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    background: var(--bg);
+    color: var(--text);
+    outline: none;
+    user-select: text;
+  }
+
+  .text-input:focus, .memo-textarea:focus {
+    border-color: var(--primary);
+    background: #ffffff;
+  }
+
+  .memo-textarea {
+    min-height: 76px;
+    resize: vertical;
+  }
+
+  .color-row {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 6px;
+    align-items: center;
+  }
+
+  .color-chip {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    max-width: 28px;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    justify-self: center;
+    padding: 0;
+  }
+
+  .color-chip.active {
+    border-color: #0f172a;
+    transform: scale(1.14);
+    box-shadow: 0 0 0 2px #fff inset;
+  }
+
+  .photo-upload-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .photo-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1.5px dashed #94a3b8;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .photo-preview-wrap {
+    position: relative;
+    margin-top: 8px;
+    display: inline-block;
+  }
+
+  .photo-preview-img {
+    max-width: 100%;
+    max-height: 150px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    display: block;
+  }
+
+  .photo-remove-btn {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    background: rgba(15, 23, 42, 0.78);
+    color: #fff;
+    border: none;
+    border-radius: 999px;
+    padding: 4px 9px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .sheet-footer {
+    display: flex;
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .btn-block {
+    flex: 1;
+    height: 44px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .btn-block.primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+    flex: 2;
+  }
+
+  .btn-block.danger {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: var(--danger);
+  }
+
+  .option-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .option-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .option-item.active {
+    border-color: var(--primary);
+    background: var(--primary-light);
+    color: var(--primary);
+  }
+
+  .option-desc {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--text-sub);
+    margin-top: 2px;
+  }
+
+  .map-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1.5px solid var(--border);
+    margin-bottom: 8px;
+  }
+
+  .map-item.active {
+    border-color: var(--primary);
+    background: var(--primary-light);
+  }
+
+  .map-item.folder {
+    background: #f8fafc;
+  }
+
+  .folder-breadcrumb {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 10px;
+    padding: 6px 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+
+  .crumb-btn {
+    background: none;
+    border: none;
+    padding: 2px 4px;
+    color: var(--primary);
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .crumb-btn.current {
+    color: var(--text);
+    cursor: default;
+  }
+
+  .item-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .archive-list-wrap {
+    max-height: 44vh;
+    overflow-y: auto;
+  }
+
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.88);
+    z-index: 90;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    touch-action: auto;
+  }
+
+  .lightbox.open {
+    display: flex;
+  }
+
+  .lightbox img {
+    max-width: 100%;
+    max-height: 90vh;
+    border-radius: 12px;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .lightbox-close {
+    position: fixed;
+    top: calc(16px + var(--safe-top));
+    right: 16px;
+    background: rgba(255, 255, 255, 0.2);
+    color: #fff;
+    border: none;
+    border-radius: 999px;
+    padding: 8px 14px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .bible-search-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .bible-select-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .bible-select {
+    height: 40px;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 0 10px;
+    font-size: 14px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: inherit;
+    outline: none;
+  }
+
+  .bible-select:focus {
+    border-color: var(--primary);
+    background: #ffffff;
+  }
+
+  .bible-verses-box {
+    max-height: 46vh;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--bg);
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  .bible-verse-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  .bible-verse-item.highlight {
+    border-color: var(--primary);
+    background: var(--primary-light);
+  }
+
+  .bible-verse-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .bible-verse-num {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--primary);
+  }
+
+  .bible-verse-text {
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--text);
+    word-break: keep-all;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  .bible-add-btn {
+    border: 1px solid var(--primary);
+    background: var(--primary-light);
+    color: var(--primary);
+    border-radius: 8px;
+    padding: 4px 9px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .pen-pad-wrap {
+    margin-top: 8px;
+    border: 1.5px solid var(--primary);
+    border-radius: 12px;
+    background: #ffffff;
+    padding: 8px;
+    display: none;
+  }
+
+  .pen-pad-wrap.open {
+    display: block;
+  }
+
+  .pen-pad-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+  }
+
+  .pen-colors {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .pen-color-dot {
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .pen-color-dot.active {
+    border-color: #0f172a;
+    transform: scale(1.12);
+    box-shadow: 0 0 0 2px #fff inset;
+  }
+
+  #pen-canvas {
+    width: 100%;
+    height: 150px;
+    display: block;
+    border: 1px dashed #cbd5e1;
+    border-radius: 10px;
+    background-color: #fffef9;
+    background-image: linear-gradient(transparent 49%, rgba(148, 163, 184, 0.18) 50%, transparent 51%);
+    touch-action: none;
+    cursor: crosshair;
+  }
+
+  .pen-actions-row {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+    flex-wrap: wrap;
+  }
+
+  .pen-action-btn {
+    flex: 1;
+    min-width: 90px;
+    height: 34px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .pen-action-btn.primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+
+  .pen-candidates {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 6px;
+  }
+
+  .pen-cand-chip {
+    padding: 4px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--primary);
+    background: var(--primary-light);
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .pdf-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.72);
+    z-index: 80;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    padding: calc(12px + var(--safe-top)) 12px calc(12px + var(--safe-bottom)) 12px;
+    overflow-y: auto;
+    touch-action: pan-y;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  .pdf-modal.open {
+    display: flex;
+  }
+
+  .pdf-toolbar {
+    width: 100%;
+    max-width: 760px;
+    background: #1e293b;
+    color: #fff;
+    border-radius: 14px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+
+  .pdf-toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .pdf-paper {
+    width: 100%;
+    max-width: 760px;
+    background: #ffffff;
+    color: #0f172a;
+    border-radius: 12px;
+    padding: 28px 24px;
+    box-shadow: var(--shadow-lg);
+    line-height: 1.6;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  .pdf-doc-header {
+    border-bottom: 2px solid #2563eb;
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+  }
+
+  .pdf-doc-title {
+    font-size: 22px;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 0 0 4px 0;
+  }
+
+  .pdf-doc-meta {
+    font-size: 12px;
+    color: #64748b;
+  }
+
+  .pdf-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  @media (max-width: 520px) {
+    .pdf-paper {
+      padding: 18px 14px;
+    }
+    .pdf-stats-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  .pdf-stat-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 8px 10px;
+    text-align: center;
+  }
+
+  .pdf-stat-val {
+    font-size: 17px;
+    font-weight: 800;
+    color: #2563eb;
+  }
+
+  .pdf-stat-lbl {
+    font-size: 11px;
+    color: #64748b;
+    font-weight: 600;
+  }
+
+  .pdf-summary-box {
+    background: #eff6ff;
+    border-left: 4px solid #2563eb;
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin-bottom: 18px;
+    font-size: 13.5px;
+    color: #1e293b;
+  }
+
+  .pdf-section-title {
+    font-size: 15px;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 16px 0 10px 0;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #e2e8f0;
+  }
+
+  .pdf-outline-item {
+    margin-bottom: 10px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: #ffffff;
+    border: 1px solid #f1f5f9;
+    page-break-inside: avoid;
+  }
+
+  .pdf-outline-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  .pdf-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    flex-shrink: 0;
+  }
+
+  .pdf-outline-memo {
+    margin-top: 4px;
+    padding: 6px 10px;
+    background: #fefce8;
+    border-left: 3px solid #eab308;
+    border-radius: 6px;
+    font-size: 12.5px;
+    color: #334155;
+    white-space: pre-wrap;
+  }
+
+  .pdf-outline-img {
+    margin-top: 6px;
+    max-width: 240px;
+    max-height: 160px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    display: block;
+  }
+
+  @media print {
+    html, body {
+      overflow: visible !important;
+      height: auto !important;
+      background: #ffffff !important;
+    }
+    body > *:not(#pdf-preview-modal) {
+      display: none !important;
+    }
+    #pdf-preview-modal {
+      position: static !important;
+      display: block !important;
+      padding: 0 !important;
+      background: #ffffff !important;
+      overflow: visible !important;
+    }
+    .pdf-toolbar {
+      display: none !important;
+    }
+    .pdf-paper {
+      box-shadow: none !important;
+      max-width: 100% !important;
+      padding: 0 !important;
+      border-radius: 0 !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+  <header class="topbar">
+    <button type="button" class="map-title-btn" id="btn-maps" title="마인드맵 목록">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M12 3v6m0 6v6M3 12h6m6 0h6"/></svg>
+      <span id="current-map-title">나의 마인드맵</span>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
+
+    <div class="top-actions">
+      <button type="button" class="icon-btn" id="btn-undo" title="실행 취소" disabled>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="btn-redo" title="다시 실행" disabled>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+      </button>
+      <button type="button" class="layout-pill" id="btn-layout" title="레이아웃 변경">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+        <span id="layout-label">방사형</span>
+      </button>
+      <button type="button" class="icon-btn" id="btn-bible" title="성경 찾아보기">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M12 7v6M9 10h6"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="btn-cloud-sync" title="클라우드 동기화">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="btn-fit" title="화면 맞춤">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="btn-more" title="더보기">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="mode-banner" id="mode-banner" style="display:none;">자유 배치 모드: 노드를 끌어 원하는 위치로 이동하세요</div>
+
+  <main id="canvas-viewport">
+    <div id="world">
+      <svg id="edges-svg"></svg>
+      <div id="nodes-layer"></div>
+    </div>
+  </main>
+
+  <nav class="bottom-toolbar">
+    <button type="button" class="tool-btn primary" id="btn-add-child">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M12 5v14M5 12h14"/></svg>
+      <span>하위 추가</span>
+    </button>
+    <button type="button" class="tool-btn" id="btn-add-sibling">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+      <span>형제 추가</span>
+    </button>
+    <button type="button" class="tool-btn" id="btn-edit">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      <span>편집/메모</span>
+    </button>
+    <button type="button" class="tool-btn" id="btn-collapse">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></svg>
+      <span id="collapse-label">가지 접기</span>
+    </button>
+    <button type="button" class="tool-btn danger" id="btn-delete">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+      <span>삭제</span>
+    </button>
+  </nav>
+
+  <div class="sheet-backdrop" id="edit-sheet">
+    <div class="sheet-panel">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <span class="sheet-title">노드 및 메모 편집</span>
+        <button type="button" class="icon-btn" id="close-edit-sheet">✕</button>
+      </div>
+
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-top:12px;">
+        <label class="field-label" for="input-node-text" style="margin:0;">노드 제목</label>
+        <button type="button" class="memo-mini-btn" id="btn-toggle-pen" style="color:var(--primary); border-color:var(--primary); background:var(--primary-light);">✏️ 펜 필기 입력</button>
+      </div>
+      <input type="text" id="input-node-text" class="text-input" style="margin-top:5px;" placeholder="아이디어를 입력하거나 펜으로 적으세요" />
+
+      <div class="pen-pad-wrap" id="pen-pad-wrap">
+        <div class="pen-pad-toolbar">
+          <div class="pen-colors">
+            <button type="button" class="pen-color-dot active" data-pen-color="#0f172a" style="background:#0f172a;" title="검정"></button>
+            <button type="button" class="pen-color-dot" data-pen-color="#2563eb" style="background:#2563eb;" title="파랑"></button>
+            <button type="button" class="pen-color-dot" data-pen-color="#dc2626" style="background:#dc2626;" title="빨강"></button>
+          </div>
+          <div style="display:flex; gap:4px;">
+            <button type="button" class="memo-mini-btn" id="btn-pen-undo">획 취소</button>
+            <button type="button" class="memo-mini-btn" id="btn-pen-clear">지우기</button>
+          </div>
+        </div>
+        <canvas id="pen-canvas"></canvas>
+        <div id="pen-status" style="font-size:11.5px; color:var(--text-sub); margin-top:4px; min-height:15px;">펜이나 마우스로 글씨를 쓰고 아래 버튼을 누르세요.</div>
+        <div class="pen-candidates" id="pen-candidates"></div>
+        <div class="pen-actions-row">
+          <button type="button" class="pen-action-btn primary" id="btn-pen-to-title">제목에 글자 넣기</button>
+          <button type="button" class="pen-action-btn" id="btn-pen-to-memo">메모에 글자 넣기</button>
+          <button type="button" class="pen-action-btn" id="btn-pen-to-photo">손글씨 그대로 첨부</button>
+        </div>
+      </div>
+
+      <label class="field-label">가지 색상</label>
+      <div class="color-row" id="color-palette"></div>
+
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-top:10px; margin-bottom:6px;">
+        <label class="field-label" for="input-node-memo" style="margin:0;">상세 메모 (말풍선 표시)</label>
+        <div style="display:flex; gap:4px;">
+          <button type="button" class="memo-mini-btn" id="btn-edit-bible" style="color:var(--primary); border-color:var(--primary); background:var(--primary-light);">📖 성경 넣기</button>
+          <button type="button" class="memo-mini-btn" id="btn-clear-memo" style="color:var(--danger); border-color:#fecaca;">메모 삭제</button>
+        </div>
+      </div>
+      <textarea id="input-node-memo" class="memo-textarea" placeholder="노드 옆 말풍선에 표시할 메모를 입력하세요..."></textarea>
+
+      <label class="field-label">메모 사진 첨부</label>
+      <div class="photo-upload-box">
+        <label class="photo-btn" for="input-node-photo">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+          <span>사진 선택 / 촬영</span>
+        </label>
+        <input type="file" id="input-node-photo" accept="image/*" style="display:none;" />
+      </div>
+      <div class="photo-preview-wrap" id="photo-preview-wrap" style="display:none;">
+        <img id="photo-preview-img" class="photo-preview-img" alt="첨부 사진 미리보기" />
+        <button type="button" class="photo-remove-btn" id="btn-remove-photo">사진 삭제</button>
+      </div>
+
+      <div class="sheet-footer">
+        <button type="button" class="btn-block danger" id="btn-sheet-delete">삭제</button>
+        <button type="button" class="btn-block primary" id="btn-sheet-save">완료</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet-backdrop" id="layout-sheet">
+    <div class="sheet-panel">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <span class="sheet-title">레이아웃 모드 선택</span>
+        <button type="button" class="icon-btn" id="close-layout-sheet">✕</button>
+      </div>
+      <div class="option-list" id="layout-options"></div>
+    </div>
+  </div>
+
+  <div class="sheet-backdrop" id="maps-sheet">
+    <div class="sheet-panel">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <span class="sheet-title">📁 마인드맵·파일 보관함</span>
+        <button type="button" class="icon-btn" id="close-maps-sheet">✕</button>
+      </div>
+      <div class="folder-breadcrumb" id="folder-breadcrumb"></div>
+      <div id="maps-list" class="archive-list-wrap"></div>
+      <div class="sheet-footer" style="flex-wrap:wrap;">
+        <button type="button" class="btn-block" id="btn-new-folder" style="font-size:13.5px;">📁 새 폴더</button>
+        <label class="btn-block" for="input-archive-file" style="display:flex; align-items:center; justify-content:center; font-size:13.5px; margin:0;">📎 파일 보관</label>
+        <input type="file" id="input-archive-file" multiple style="display:none;" />
+        <button type="button" class="btn-block primary" id="btn-new-map" style="font-size:13.5px;">+ 새 마인드맵</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet-backdrop" id="more-sheet">
+    <div class="sheet-panel">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <span class="sheet-title">저장 및 데이터 관리</span>
+        <button type="button" class="icon-btn" id="close-more-sheet">✕</button>
+      </div>
+      <div class="option-list">
+        <button type="button" class="option-item" id="btn-pdf-preview">
+          <div>
+            <span>요약 PDF 미리보기</span>
+            <span class="option-desc">마인드맵 내용을 요약 보고서로 미리보고 PDF로 저장</span>
+          </div>
+          <span>📄</span>
+        </button>
+        <button type="button" class="option-item" id="btn-export-png">
+          <div>
+            <span>PNG 이미지로 저장</span>
+            <span class="option-desc">현재 마인드맵 전체를 고화질 이미지 파일로 다운로드</span>
+          </div>
+          <span>🖼️</span>
+        </button>
+        <button type="button" class="option-item" id="btn-export-json">
+          <div>
+            <span>JSON 백업 파일 내보내기</span>
+            <span class="option-desc">사진과 메모가 포함된 전체 데이터를 파일로 보관</span>
+          </div>
+          <span>💾</span>
+        </button>
+        <label class="option-item" for="input-import-json">
+          <div>
+            <span>JSON 백업 파일 불러오기</span>
+            <span class="option-desc">저장해 둔 마인드맵 백업 파일 복원</span>
+          </div>
+          <span>📂</span>
+        </label>
+        <input type="file" id="input-import-json" accept=".json,application/json" style="display:none;" />
+        <button type="button" class="option-item" id="btn-open-github">
+          <div>
+            <span>깃허브 클라우드 동기화 (토큰)</span>
+            <span class="option-desc">깃허브 토큰으로 마인드맵 데이터를 저장 및 불러오기</span>
+          </div>
+          <span>☁️</span>
+        </button>
+        <button type="button" class="option-item" id="btn-open-bible">
+          <div>
+            <span>성경 찾아보기</span>
+            <span class="option-desc">성경 구절을 검색하고 마인드맵 노드로 바로 추가</span>
+          </div>
+          <span>📖</span>
+        </button>
+        <button type="button" class="option-item" id="btn-delete-current-map" style="border-color:#fecaca; color:var(--danger);">
+          <div>
+            <span>현재 마인드맵 삭제</span>
+            <span class="option-desc">현재 작업 중인 마인드맵을 보관함에서 삭제</span>
+          </div>
+          <span>🗑️</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet-backdrop" id="github-sheet">
+    <div class="sheet-panel">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <span class="sheet-title">깃허브 클라우드 동기화</span>
+        <button type="button" class="icon-btn" id="close-github-sheet">✕</button>
+      </div>
+
+      <label class="field-label" for="input-gh-token">깃허브 개인 액세스 토큰 (PAT)</label>
+      <input type="password" id="input-gh-token" class="text-input" placeholder="ghp_... 또는 github_pat_..." autocomplete="off" />
+
+      <label class="field-label" for="input-gh-repo">저장소 (사용자명/저장소명)</label>
+      <input type="text" id="input-gh-repo" class="text-input" placeholder="fhehfvm40/-" value="fhehfvm40/-" />
+
+      <label class="field-label" for="input-gh-path">저장 파일명</label>
+      <input type="text" id="input-gh-path" class="text-input" placeholder="mindflow_data.json" value="mindflow_data.json" />
+
+      <label style="display:flex; align-items:center; gap:8px; margin-top:12px; font-size:13px; font-weight:700; color:var(--text); cursor:pointer;">
+        <input type="checkbox" id="input-gh-autosync" style="width:16px; height:16px; accent-color:var(--primary);" />
+        <span>PC ↔ 핸드폰 자동 동기화 (열 때 불러오고, 수정 시 자동 저장)</span>
+      </label>
+
+      <div id="gh-status" style="margin-top:12px; font-size:12.5px; color:var(--text-sub); min-height:18px; word-break:break-all;"></div>
+
+      <div class="sheet-footer">
+        <button type="button" class="btn-block danger" id="btn-gh-delete">삭제</button>
+        <button type="button" class="btn-block" id="btn-gh-load">불러오기</button>
+        <button type="button" class="btn-block primary" id="btn-gh-save">저장</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet-backdrop" id="bible-sheet">
+    <div class="sheet-panel">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <span class="sheet-title">📖 성경 찾아보기 (개역한글)</span>
+        <button type="button" class="icon-btn" id="close-bible-sheet">✕</button>
+      </div>
+
+      <div class="bible-search-row">
+        <input type="text" id="input-bible-query" class="text-input" style="flex:1;" placeholder="예: 요한복음 3:16, 시 23:1, 창 1" />
+        <button type="button" class="btn-block primary" id="btn-bible-search" style="flex:0 0 68px; height:40px; font-size:14px;">찾기</button>
+      </div>
+
+      <div class="bible-select-row">
+        <select id="select-bible-book" class="bible-select" style="flex:2;"></select>
+        <select id="select-bible-chapter" class="bible-select" style="flex:1;"></select>
+      </div>
+
+      <div id="bible-status" style="font-size:12px; color:var(--text-sub); margin-bottom:8px; min-height:16px;"></div>
+
+      <div class="bible-verses-box" id="bible-verses-box">
+        <div style="padding:20px; text-align:center; color:var(--text-sub); font-size:13px;">성경 권과 장을 선택하거나 구절을 검색하세요.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="lightbox" id="lightbox">
+    <button type="button" class="lightbox-close" id="lightbox-close">닫기 ✕</button>
+    <img id="lightbox-img" alt="확대 이미지" />
+  </div>
+
+  <div class="pdf-modal" id="pdf-preview-modal">
+    <div class="pdf-toolbar">
+      <span style="font-size:14px; font-weight:800;">📄 마인드맵 요약 PDF 미리보기</span>
+      <div class="pdf-toolbar-actions">
+        <button type="button" class="memo-mini-btn" id="btn-copy-summary" style="background:#334155; color:#fff; border-color:#475569; padding:6px 10px;">📋 요약 복사</button>
+        <button type="button" class="memo-mini-btn" id="btn-print-pdf" style="background:#2563eb; color:#fff; border-color:#2563eb; padding:6px 12px;">🖨️ PDF 저장 / 인쇄</button>
+        <button type="button" class="memo-mini-btn" id="close-pdf-preview" style="background:#475569; color:#fff; border-color:#64748b; padding:6px 10px;">닫기 ✕</button>
+      </div>
+    </div>
+    <div class="pdf-paper" id="pdf-paper-content"></div>
+  </div>
+
+<script>
+(function() {
+  var STORAGE_KEY = 'mindflow_pro_v1';
+  var COLORS = [
+    '#2563eb', '#0891b2', '#059669', '#65a30d', '#eab308',
+    '#ea580c', '#dc2626', '#db2777', '#7c3aed', '#475569'
+  ];
+
+  var LAYOUTS = [
+    { id: 'radial', name: '양방향 방사형', desc: '중심 주제를 기준으로 좌우 균형 있게 자동 정렬' },
+    { id: 'tree-right', name: '우측 계층 트리', desc: '왼쪽에서 오른쪽으로 논리적 계층을 펼침' },
+    { id: 'tree-left', name: '좌측 계층 트리', desc: '오른쪽에서 왼쪽 방향으로 가지를 펼침' },
+    { id: 'org-down', name: '수직 조직도형', desc: '위에서 아래로 뻗어 내려가는 마인드맵·조직도' },
+    { id: 'free', name: '자유 배치 모드', desc: '각 노드를 손가락이나 마우스로 끌어 원하는 위치에 배치' }
+  ];
+
+  var store = { maps: [], activeMapId: null, folders: [], files: [] };
+  var currentFolderId = null;
+  var selectedNodeId = null;
+  var undoStack = [];
+  var redoStack = [];
+  var tempPhotoData = null;
+  var view = { x: 0, y: 0, scale: 1 };
+
+  var viewport = document.getElementById('canvas-viewport');
+  var world = document.getElementById('world');
+  var edgesSvg = document.getElementById('edges-svg');
+  var nodesLayer = document.getElementById('nodes-layer');
+
+  function uid() {
+    return 'n_' + Math.random().toString(36).slice(2, 9);
+  }
+
+  function createDefaultMap(title) {
+    var mapTitle = title || '나의 마인드맵';
+    var rootId = uid();
+    var c1 = uid(), c2 = uid(), c3 = uid();
+    var nodes = {};
+    nodes[rootId] = {
+      id: rootId, parentId: null, text: mapTitle, color: '#2563eb',
+      memo: '노드를 탭해 선택하고, 하단 버튼으로 가지를 추가해 보세요!',
+      photo: null, memoOpen: false, memoOffset: { dx: 125, dy: -36 },
+      collapsed: false, children: [c1, c2, c3], x: 0, y: 0
+    };
+    nodes[c1] = {
+      id: c1, parentId: rootId, text: '핵심 아이디어 1', color: '#059669',
+      memo: '', photo: null, memoOpen: false, memoOffset: { dx: 110, dy: -30 },
+      collapsed: false, children: [], x: 0, y: 0
+    };
+    nodes[c2] = {
+      id: c2, parentId: rootId, text: '실행 계획', color: '#ea580c',
+      memo: '', photo: null, memoOpen: false, memoOffset: { dx: 110, dy: -30 },
+      collapsed: false, children: [], x: 0, y: 0
+    };
+    nodes[c3] = {
+      id: c3, parentId: rootId, text: '참고 자료', color: '#7c3aed',
+      memo: '', photo: null, memoOpen: false, memoOffset: { dx: 110, dy: -30 },
+      collapsed: false, children: [], x: 0, y: 0
+    };
+    return {
+      id: 'm_' + Date.now(),
+      title: mapTitle,
+      layout: 'radial',
+      rootId: rootId,
+      nodes: nodes
+    };
+  }
+
+  function getActiveMap() {
+    for (var i = 0; i < store.maps.length; i++) {
+      if (store.maps[i].id === store.activeMapId) return store.maps[i];
+    }
+    return store.maps[0];
+  }
+
+  var isLocalPcMode = (location.hostname === '127.0.0.1' && (location.port === '18888' || location.port === '18889' || location.port === '18890'));
+  var ghAutoSaveTimer = null;
+
+  function saveStore(skipAutoSync) {
+    store.updatedAt = Date.now();
+    var jsonStr = JSON.stringify(store);
+    if (isLocalPcMode) {
+      fetch('/api/data', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json; charset=utf-8' },
+        body: jsonStr
+      }).catch(function() {});
+      try { localStorage.setItem(STORAGE_KEY, jsonStr); } catch (e) {}
+    } else {
+      try {
+        localStorage.setItem(STORAGE_KEY, jsonStr);
+      } catch (e) {
+        alert('저장 공간이 부족합니다. 불필요한 사진 메모를 줄여주세요.');
+      }
+    }
+    if (!skipAutoSync && typeof scheduleGhAutoSave === 'function') {
+      scheduleGhAutoSave();
+    }
+  }
+
+  function ensureArchiveStructure() {
+    if (!Array.isArray(store.folders)) store.folders = [];
+    if (!Array.isArray(store.files)) store.files = [];
+    if (!Array.isArray(store.maps)) store.maps = [];
+    for (var i = 0; i < store.maps.length; i++) {
+      if (typeof store.maps[i].folderId === 'undefined') store.maps[i].folderId = null;
+    }
+  }
+
+  function loadStore() {
+    if (isLocalPcMode) {
+      try {
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', '/api/data?t=' + Date.now(), false);
+        xhr.send(null);
+        if (xhr.status === 200 && xhr.responseText) {
+          var pcParsed = JSON.parse(xhr.responseText);
+          if (pcParsed && Array.isArray(pcParsed.maps) && pcParsed.maps.length > 0) {
+            store = pcParsed;
+            ensureArchiveStructure();
+            return;
+          }
+        }
+      } catch (e) {}
+    }
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.maps) && parsed.maps.length > 0) {
+          store = parsed;
+          ensureArchiveStructure();
+          if (isLocalPcMode) saveStore();
+          return;
+        }
+      }
+    } catch (e) {}
+    var def = createDefaultMap('나의 마인드맵');
+    def.folderId = null;
+    store = { maps: [def], activeMapId: def.id, folders: [], files: [] };
+    saveStore();
+  }
+
+  function pushHistory() {
+    var map = getActiveMap();
+    undoStack.push(JSON.stringify(map));
+    if (undoStack.length > 30) undoStack.shift();
+    redoStack = [];
+    updateHistoryButtons();
+  }
+
+  function updateHistoryButtons() {
+    document.getElementById('btn-undo').disabled = undoStack.length === 0;
+    document.getElementById('btn-redo').disabled = redoStack.length === 0;
+  }
+
+  function undo() {
+    if (undoStack.length === 0) return;
+    var map = getActiveMap();
+    redoStack.push(JSON.stringify(map));
+    var prev = JSON.parse(undoStack.pop());
+    for (var i = 0; i < store.maps.length; i++) {
+      if (store.maps[i].id === map.id) {
+        store.maps[i] = prev;
+        break;
+      }
+    }
+    if (!prev.nodes[selectedNodeId]) selectedNodeId = prev.rootId;
+    saveStore();
+    updateHistoryButtons();
+    render();
+  }
+
+  function redo() {
+    if (redoStack.length === 0) return;
+    var map = getActiveMap();
+    undoStack.push(JSON.stringify(map));
+    var next = JSON.parse(redoStack.pop());
+    for (var i = 0; i < store.maps.length; i++) {
+      if (store.maps[i].id === map.id) {
+        store.maps[i] = next;
+        break;
+      }
+    }
+    if (!next.nodes[selectedNodeId]) selectedNodeId = next.rootId;
+    saveStore();
+    updateHistoryButtons();
+    render();
+  }
+
+  function computeLayout(map) {
+    if (map.layout === 'free') return;
+
+    var nodes = map.nodes;
+    var root = nodes[map.rootId];
+    if (!root) return;
+
+    var H_GAP = 185;
+    var V_GAP = 68;
+    var ORG_H_GAP = 155;
+    var ORG_V_GAP = 115;
+
+    function getSubtreeWeight(nodeId) {
+      var node = nodes[nodeId];
+      if (!node || node.collapsed || node.children.length === 0) return 1;
+      var sum = 0;
+      for (var i = 0; i < node.children.length; i++) {
+        sum += getSubtreeWeight(node.children[i]);
+      }
+      return Math.max(1, sum);
+    }
+
+    function layoutBranchHorizontal(nodeId, depth, centerY, dir) {
+      var node = nodes[nodeId];
+      node.x = depth * H_GAP * dir;
+      node.y = centerY;
+      if (node.collapsed || node.children.length === 0) return;
+
+      var totalWeight = getSubtreeWeight(nodeId);
+      var cursorY = centerY - ((totalWeight - 1) * V_GAP) / 2;
+
+      for (var i = 0; i < node.children.length; i++) {
+        var cid = node.children[i];
+        var w = getSubtreeWeight(cid);
+        var childCenterY = cursorY + ((w - 1) * V_GAP) / 2;
+        layoutBranchHorizontal(cid, depth + 1, childCenterY, dir);
+        cursorY += w * V_GAP;
+      }
+    }
+
+    function layoutBranchVertical(nodeId, depth, centerX) {
+      var node = nodes[nodeId];
+      node.x = centerX;
+      node.y = depth * ORG_V_GAP;
+      if (node.collapsed || node.children.length === 0) return;
+
+      var totalWeight = getSubtreeWeight(nodeId);
+      var cursorX = centerX - ((totalWeight - 1) * ORG_H_GAP) / 2;
+
+      for (var i = 0; i < node.children.length; i++) {
+        var cid = node.children[i];
+        var w = getSubtreeWeight(cid);
+        var childCenterX = cursorX + ((w - 1) * ORG_H_GAP) / 2;
+        layoutBranchVertical(cid, depth + 1, childCenterX);
+        cursorX += w * ORG_H_GAP;
+      }
+    }
+
+    root.x = 0;
+    root.y = 0;
+    if (root.collapsed || root.children.length === 0) return;
+
+    if (map.layout === 'tree-right') {
+      layoutBranchHorizontal(root.id, 0, 0, 1);
+    } else if (map.layout === 'tree-left') {
+      layoutBranchHorizontal(root.id, 0, 0, -1);
+    } else if (map.layout === 'org-down') {
+      layoutBranchVertical(root.id, 0, 0);
+    } else {
+      var rightChildren = [];
+      var leftChildren = [];
+      for (var i = 0; i < root.children.length; i++) {
+        if (i % 2 === 0) rightChildren.push(root.children[i]);
+        else leftChildren.push(root.children[i]);
+      }
+
+      var rightWeight = 0;
+      for (var r = 0; r < rightChildren.length; r++) rightWeight += getSubtreeWeight(rightChildren[r]);
+      var rCursor = -((rightWeight - 1) * V_GAP) / 2;
+      for (var r2 = 0; r2 < rightChildren.length; r2++) {
+        var rcid = rightChildren[r2];
+        var rw = getSubtreeWeight(rcid);
+        layoutBranchHorizontal(rcid, 1, rCursor + ((rw - 1) * V_GAP) / 2, 1);
+        rCursor += rw * V_GAP;
+      }
+
+      var leftWeight = 0;
+      for (var l = 0; l < leftChildren.length; l++) leftWeight += getSubtreeWeight(leftChildren[l]);
+      var lCursor = -((leftWeight - 1) * V_GAP) / 2;
+      for (var l2 = 0; l2 < leftChildren.length; l2++) {
+        var lcid = leftChildren[l2];
+        var lw = getSubtreeWeight(lcid);
+        layoutBranchHorizontal(lcid, 1, lCursor + ((lw - 1) * V_GAP) / 2, -1);
+        lCursor += lw * V_GAP;
+      }
+    }
+  }
+
+  function countDescendants(map, nodeId) {
+    var node = map.nodes[nodeId];
+    if (!node) return 0;
+    var total = node.children.length;
+    for (var i = 0; i < node.children.length; i++) {
+      total += countDescendants(map, node.children[i]);
+    }
+    return total;
+  }
+
+  function renderEdgesOnly(map, visibleIds) {
+    var svgHtml = '';
+    visibleIds.forEach(function(nid) {
+      var node = map.nodes[nid];
+      if (!node || node.collapsed) return;
+      for (var i = 0; i < node.children.length; i++) {
+        var cid = node.children[i];
+        if (!visibleIds.has(cid)) continue;
+        var child = map.nodes[cid];
+        if (!child) continue;
+        var x1 = node.x, y1 = node.y;
+        var x2 = child.x, y2 = child.y;
+        var d = '';
+        if (map.layout === 'org-down') {
+          var midY = (y1 + y2) / 2;
+          d = 'M ' + x1 + ' ' + y1 + ' C ' + x1 + ' ' + midY + ', ' + x2 + ' ' + midY + ', ' + x2 + ' ' + y2;
+        } else {
+          var midX = (x1 + x2) / 2;
+          d = 'M ' + x1 + ' ' + y1 + ' C ' + midX + ' ' + y1 + ', ' + midX + ' ' + y2 + ', ' + x2 + ' ' + y2;
+        }
+        svgHtml += '<path d="' + d + '" fill="none" stroke="' + (child.color || '#94a3b8') + '" stroke-width="2.5" stroke-linecap="round" opacity="0.85" />';
+      }
+    });
+    edgesSvg.innerHTML = svgHtml;
+  }
+
+  function getVisibleNodeIds(map) {
+    var visibleIds = new Set();
+    function collectVisible(nid) {
+      var n = map.nodes[nid];
+      if (!n) return;
+      visibleIds.add(nid);
+      if (!n.collapsed) {
+        for (var i = 0; i < n.children.length; i++) {
+          collectVisible(n.children[i]);
+        }
+      }
+    }
+    collectVisible(map.rootId);
+    return visibleIds;
+  }
+
+  function render() {
+    var map = getActiveMap();
+    if (!selectedNodeId || !map.nodes[selectedNodeId]) {
+      selectedNodeId = map.rootId;
+    }
+
+    computeLayout(map);
+
+    document.getElementById('current-map-title').textContent = map.title;
+    var layoutObj = LAYOUTS[0];
+    for (var i = 0; i < LAYOUTS.length; i++) {
+      if (LAYOUTS[i].id === map.layout) {
+        layoutObj = LAYOUTS[i];
+        break;
+      }
+    }
+    document.getElementById('layout-label').textContent = layoutObj.name.replace(' 모드', '').replace(' 계층', '');
+    document.getElementById('mode-banner').style.display = map.layout === 'free' ? 'block' : 'none';
+
+    var selNode = map.nodes[selectedNodeId];
+    var isRoot = selNode.id === map.rootId;
+    document.getElementById('btn-add-sibling').disabled = isRoot;
+    document.getElementById('btn-delete').disabled = isRoot;
+    document.getElementById('btn-collapse').disabled = selNode.children.length === 0;
+    document.getElementById('collapse-label').textContent = selNode.collapsed ? '가지 펼치기' : '가지 접기';
+
+    var visibleIds = getVisibleNodeIds(map);
+    renderEdgesOnly(map, visibleIds);
+
+    nodesLayer.innerHTML = '';
+    visibleIds.forEach(function(nid) {
+      var node = map.nodes[nid];
+      var el = document.createElement('div');
+      el.className = 'mm-node' + (nid === map.rootId ? ' root' : '') + (nid === selectedNodeId ? ' selected' : '');
+      el.setAttribute('data-node-id', nid);
+      el.style.left = node.x + 'px';
+      el.style.top = node.y + 'px';
+
+      if (nid === map.rootId) {
+        el.style.backgroundColor = node.color || '#2563eb';
+        el.style.borderColor = node.color || '#2563eb';
+      } else {
+        el.style.borderColor = node.color || '#3b82f6';
+      }
+
+      var textSpan = document.createElement('div');
+      textSpan.className = 'mm-node-text';
+      textSpan.textContent = node.text;
+      el.appendChild(textSpan);
+
+      if (node.collapsed && node.children.length > 0) {
+        var cnt = countDescendants(map, nid);
+        var badge = document.createElement('div');
+        badge.className = 'collapse-badge';
+        badge.textContent = '+' + cnt;
+        el.appendChild(badge);
+      }
+
+      var hasMemo = (node.memo && node.memo.trim().length > 0) || !!node.photo;
+      if (hasMemo) {
+        var memoBtn = document.createElement('button');
+        memoBtn.type = 'button';
+        memoBtn.className = 'memo-badge-btn' + (node.memoOpen ? ' open' : '');
+        memoBtn.title = node.memoOpen ? '메모 접기' : '메모 펼치기';
+        memoBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+
+        memoBtn.addEventListener('pointerdown', function(e) { e.stopPropagation(); });
+        memoBtn.addEventListener('click', function(e) {
+          e.stopPropagation();
+          e.preventDefault();
+          node.memoOpen = !node.memoOpen;
+          saveStore();
+          render();
+        });
+        el.appendChild(memoBtn);
+      }
+
+      setupNodeInteraction(el, node);
+      nodesLayer.appendChild(el);
+
+      if (hasMemo && node.memoOpen) {
+        renderMemoBubble(node);
+      }
+    });
+
+    applyTransform();
+  }
+
+  function renderMemoBubble(node) {
+    if (!node.memoOffset) node.memoOffset = { dx: 115, dy: -32 };
+
+    var bubble = document.createElement('div');
+    bubble.className = 'memo-bubble';
+    bubble.setAttribute('data-bubble-for', node.id);
+    bubble.style.left = (node.x + node.memoOffset.dx) + 'px';
+    bubble.style.top = (node.y + node.memoOffset.dy) + 'px';
+
+    var header = document.createElement('div');
+    header.className = 'memo-bubble-header';
+    header.innerHTML =
+      '<span class="memo-drag-label">⠿ 메모 · 이동</span>' +
+      '<div class="memo-header-btns">' +
+        '<button type="button" class="memo-mini-btn" data-action="reset">원위치</button>' +
+        '<button type="button" class="memo-mini-btn" data-action="collapse">접기</button>' +
+      '</div>';
+
+    header.querySelector('[data-action="reset"]').addEventListener('pointerdown', function(e) { e.stopPropagation(); });
+    header.querySelector('[data-action="reset"]').addEventListener('click', function(e) {
+      e.stopPropagation();
+      node.memoOffset = { dx: 115, dy: -32 };
+      saveStore();
+      render();
+    });
+
+    header.querySelector('[data-action="collapse"]').addEventListener('pointerdown', function(e) { e.stopPropagation(); });
+    header.querySelector('[data-action="collapse"]').addEventListener('click', function(e) {
+      e.stopPropagation();
+      node.memoOpen = false;
+      saveStore();
+      render();
+    });
+
+    var dragging = false;
+    var startClientX = 0, startClientY = 0;
+    var startDx = 0, startDy = 0;
+
+    header.addEventListener('pointerdown', function(e) {
+      if (e.target.closest('button')) return;
+      e.stopPropagation();
+      dragging = true;
+      startClientX = e.clientX;
+      startClientY = e.clientY;
+      startDx = node.memoOffset.dx;
+      startDy = node.memoOffset.dy;
+      if (header.setPointerCapture) header.setPointerCapture(e.pointerId);
+    });
+
+    header.addEventListener('pointermove', function(e) {
+      if (!dragging) return;
+      e.stopPropagation();
+      var dx = (e.clientX - startClientX) / view.scale;
+      var dy = (e.clientY - startClientY) / view.scale;
+      node.memoOffset.dx = Math.round(startDx + dx);
+      node.memoOffset.dy = Math.round(startDy + dy);
+      bubble.style.left = (node.x + node.memoOffset.dx) + 'px';
+      bubble.style.top = (node.y + node.memoOffset.dy) + 'px';
+    });
+
+    header.addEventListener('pointerup', function(e) {
+      if (!dragging) return;
+      dragging = false;
+      if (header.releasePointerCapture) header.releasePointerCapture(e.pointerId);
+      saveStore();
+    });
+
+    bubble.appendChild(header);
+
+    var body = document.createElement('div');
+    body.className = 'memo-bubble-body';
+    body.addEventListener('pointerdown', function(e) { e.stopPropagation(); });
+
+    if (node.photo) {
+      var img = document.createElement('img');
+      img.src = node.photo;
+      img.className = 'memo-photo-thumb';
+      img.alt = '첨부 사진';
+      img.addEventListener('click', function(e) {
+        e.stopPropagation();
+        openLightbox(node.photo);
+      });
+      body.appendChild(img);
+    }
+
+    if (node.memo && node.memo.trim()) {
+      var p = document.createElement('div');
+      p.textContent = node.memo;
+      body.appendChild(p);
+    }
+    bubble.appendChild(body);
+
+    var footer = document.createElement('div');
+    footer.className = 'memo-bubble-footer';
+    footer.style.gap = '4px';
+
+    var bibleBtn = document.createElement('button');
+    bibleBtn.type = 'button';
+    bibleBtn.className = 'memo-mini-btn';
+    bibleBtn.style.cssText = 'color:var(--primary); border-color:var(--primary); background:var(--primary-light);';
+    bibleBtn.textContent = '📖 성경';
+    bibleBtn.addEventListener('pointerdown', function(e) { e.stopPropagation(); });
+    bibleBtn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      selectedNodeId = node.id;
+      openBibleSheet();
+    });
+
+    var editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'memo-mini-btn';
+    editBtn.textContent = '수정';
+    editBtn.addEventListener('pointerdown', function(e) { e.stopPropagation(); });
+    editBtn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      selectedNodeId = node.id;
+      openEditSheet();
+    });
+
+    var delMemoBtn = document.createElement('button');
+    delMemoBtn.type = 'button';
+    delMemoBtn.className = 'memo-mini-btn';
+    delMemoBtn.style.cssText = 'color:#ef4444; border-color:#fecaca;';
+    delMemoBtn.textContent = '삭제';
+    delMemoBtn.addEventListener('pointerdown', function(e) { e.stopPropagation(); });
+    delMemoBtn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      pushHistory();
+      node.memo = '';
+      node.photo = null;
+      node.memoOpen = false;
+      saveStore();
+      render();
+    });
+
+    footer.appendChild(bibleBtn);
+    footer.appendChild(editBtn);
+    footer.appendChild(delMemoBtn);
+    bubble.appendChild(footer);
+
+    bubble.addEventListener('pointerdown', function(e) { e.stopPropagation(); });
+    nodesLayer.appendChild(bubble);
+  }
+
+  var lastTapTime = 0;
+  var lastTapId = null;
+
+  function isDescendantNode(map, checkId, ancestorId) {
+    var cur = map.nodes[checkId];
+    while (cur) {
+      if (cur.id === ancestorId) return true;
+      cur = cur.parentId ? map.nodes[cur.parentId] : null;
+    }
+    return false;
+  }
+
+  function findDropTargetId(map, draggingNode, draggingEl) {
+    if (draggingNode.id === map.rootId) return null;
+    var dragRect = draggingEl.getBoundingClientRect();
+    var dragCx = (dragRect.left + dragRect.right) / 2;
+    var dragCy = (dragRect.top + dragRect.bottom) / 2;
+    var bestId = null;
+    var bestDist = Infinity;
+
+    var candidates = nodesLayer.querySelectorAll('.mm-node');
+    for (var i = 0; i < candidates.length; i++) {
+      var candEl = candidates[i];
+      var tid = candEl.getAttribute('data-node-id');
+      if (!tid || tid === draggingNode.id || tid === draggingNode.parentId) continue;
+      if (isDescendantNode(map, tid, draggingNode.id)) continue;
+
+      var rect = candEl.getBoundingClientRect();
+      var overlaps = !(dragRect.right < rect.left || dragRect.left > rect.right || dragRect.bottom < rect.top || dragRect.top > rect.bottom);
+      if (overlaps) {
+        var cx = (rect.left + rect.right) / 2;
+        var cy = (rect.top + rect.bottom) / 2;
+        var dist = Math.hypot(dragCx - cx, dragCy - cy);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestId = tid;
+        }
+      }
+    }
+    return bestId;
+  }
+
+  function reparentNode(nodeId, newParentId) {
+    var map = getActiveMap();
+    var node = map.nodes[nodeId];
+    var newParent = map.nodes[newParentId];
+    if (!node || !newParent || node.id === map.rootId) return;
+    if (isDescendantNode(map, newParentId, nodeId)) return;
+
+    pushHistory();
+    var oldParent = map.nodes[node.parentId];
+    if (oldParent) {
+      oldParent.children = oldParent.children.filter(function(cid) { return cid !== nodeId; });
+    }
+    if (newParent.children.indexOf(nodeId) === -1) {
+      newParent.children.push(nodeId);
+    }
+    node.parentId = newParentId;
+    newParent.collapsed = false;
+    if (newParent.id !== map.rootId) {
+      node.color = newParent.color;
+    }
+    selectedNodeId = nodeId;
+    saveStore();
+    render();
+  }
+
+  function setupNodeInteraction(el, node) {
+    var isDraggingNode = false;
+    var moved = false;
+    var startX = 0, startY = 0;
+    var origNodeX = 0, origNodeY = 0;
+    var currentDropTargetId = null;
+
+    function clearDropHighlight() {
+      var prev = nodesLayer.querySelector('.mm-node.drop-target');
+      if (prev) prev.classList.remove('drop-target');
+    }
+
+    el.addEventListener('pointerdown', function(e) {
+      if (e.target.closest('.memo-badge-btn')) return;
+      e.stopPropagation();
+      isDraggingNode = true;
+      moved = false;
+      currentDropTargetId = null;
+      startX = e.clientX;
+      startY = e.clientY;
+      origNodeX = node.x;
+      origNodeY = node.y;
+      if (el.setPointerCapture) el.setPointerCapture(e.pointerId);
+    });
+
+    el.addEventListener('pointermove', function(e) {
+      if (!isDraggingNode) return;
+      var dx = e.clientX - startX;
+      var dy = e.clientY - startY;
+      if (Math.hypot(dx, dy) > 6) {
+        moved = true;
+      }
+      var map = getActiveMap();
+      if (moved && (map.layout === 'free' || node.id !== map.rootId)) {
+        el.classList.add('dragging');
+        node.x = Math.round(origNodeX + dx / view.scale);
+        node.y = Math.round(origNodeY + dy / view.scale);
+        el.style.left = node.x + 'px';
+        el.style.top = node.y + 'px';
+        var bubbleEl = nodesLayer.querySelector('[data-bubble-for="' + node.id + '"]');
+        if (bubbleEl && node.memoOffset) {
+          bubbleEl.style.left = (node.x + node.memoOffset.dx) + 'px';
+          bubbleEl.style.top = (node.y + node.memoOffset.dy) + 'px';
+        }
+        renderEdgesOnly(map, getVisibleNodeIds(map));
+
+        var hitId = findDropTargetId(map, node, el);
+        if (hitId !== currentDropTargetId) {
+          clearDropHighlight();
+          currentDropTargetId = hitId;
+          if (hitId) {
+            var targetEl = nodesLayer.querySelector('[data-node-id="' + hitId + '"]');
+            if (targetEl) targetEl.classList.add('drop-target');
+          }
+        }
+      }
+    });
+
+    el.addEventListener('pointerup', function(e) {
+      if (!isDraggingNode) return;
+      isDraggingNode = false;
+      el.classList.remove('dragging');
+      clearDropHighlight();
+      if (el.releasePointerCapture) el.releasePointerCapture(e.pointerId);
+
+      if (moved) {
+        var map = getActiveMap();
+        if (currentDropTargetId) {
+          reparentNode(node.id, currentDropTargetId);
+        } else if (map.layout === 'free') {
+          saveStore();
+        } else {
+          node.x = origNodeX;
+          node.y = origNodeY;
+          render();
+        }
+        currentDropTargetId = null;
+        return;
+      }
+
+      var now = Date.now();
+      var isDoubleTap = (lastTapId === node.id && (now - lastTapTime) < 350);
+      lastTapTime = now;
+      lastTapId = node.id;
+
+      if (selectedNodeId !== node.id) {
+        selectedNodeId = node.id;
+        render();
+      } else if (isDoubleTap) {
+        openEditSheet();
+      }
+    });
+  }
+
+  var activePointers = new Map();
+  var lastPanPoint = null;
+  var lastPinchDist = 0;
+
+  viewport.addEventListener('pointerdown', function(e) {
+    if (e.target.closest('.mm-node') || e.target.closest('.memo-bubble')) return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (viewport.setPointerCapture) viewport.setPointerCapture(e.pointerId);
+    if (activePointers.size === 1) {
+      lastPanPoint = { x: e.clientX, y: e.clientY };
+    } else if (activePointers.size === 2) {
+      var pts = Array.from(activePointers.values());
+      lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    }
+  });
+
+  viewport.addEventListener('pointermove', function(e) {
+    if (!activePointers.has(e.pointerId)) return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointers.size === 1 && lastPanPoint) {
+      view.x += e.clientX - lastPanPoint.x;
+      view.y += e.clientY - lastPanPoint.y;
+      lastPanPoint = { x: e.clientX, y: e.clientY };
+      applyTransform();
+    } else if (activePointers.size === 2) {
+      var pts = Array.from(activePointers.values());
+      var dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      var midX = (pts[0].x + pts[1].x) / 2;
+      var midY = (pts[0].y + pts[1].y) / 2;
+      if (lastPinchDist > 0) {
+        var factor = dist / lastPinchDist;
+        zoomAt(midX, midY, factor);
+      }
+      lastPinchDist = dist;
+    }
+  });
+
+  function releaseViewportPointer(e) {
+    activePointers.delete(e.pointerId);
+    if (activePointers.size === 1) {
+      var rem = Array.from(activePointers.values())[0];
+      lastPanPoint = { x: rem.x, y: rem.y };
+      lastPinchDist = 0;
+    } else {
+      lastPanPoint = null;
+      lastPinchDist = 0;
+    }
+  }
+  viewport.addEventListener('pointerup', releaseViewportPointer);
+  viewport.addEventListener('pointercancel', releaseViewportPointer);
+
+  viewport.addEventListener('wheel', function(e) {
+    e.preventDefault();
+    var factor = e.deltaY < 0 ? 1.1 : 0.9;
+    zoomAt(e.clientX, e.clientY, factor);
+  }, { passive: false });
+
+  function zoomAt(clientX, clientY, factor) {
+    var rect = viewport.getBoundingClientRect();
+    var px = clientX - rect.left;
+    var py = clientY - rect.top;
+    var newScale = Math.min(2.5, Math.max(0.3, view.scale * factor));
+    var ratio = newScale / view.scale;
+    view.x = px - (px - view.x) * ratio;
+    view.y = py - (py - view.y) * ratio;
+    view.scale = newScale;
+    applyTransform();
+  }
+
+  function applyTransform() {
+    world.style.transform = 'translate(' + view.x + 'px, ' + view.y + 'px) scale(' + view.scale + ')';
+  }
+
+  function fitToScreen() {
+    var map = getActiveMap();
+    var coords = Object.values(map.nodes);
+    if (coords.length === 0) return;
+
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (var i = 0; i < coords.length; i++) {
+      var n = coords[i];
+      minX = Math.min(minX, n.x - 100);
+      maxX = Math.max(maxX, n.x + 100);
+      minY = Math.min(minY, n.y - 50);
+      maxY = Math.max(maxY, n.y + 50);
+    }
+
+    var rect = viewport.getBoundingClientRect();
+    var w = rect.width || window.innerWidth;
+    var h = rect.height || (window.innerHeight - 120);
+    var bw = Math.max(300, maxX - minX);
+    var bh = Math.max(300, maxY - minY);
+    var scale = Math.min(1.15, Math.max(0.45, Math.min(w / bw, h / bh) * 0.85));
+    var centerX = (minX + maxX) / 2;
+    var centerY = (minY + maxY) / 2;
+
+    view.scale = scale;
+    view.x = w / 2 - centerX * scale;
+    view.y = h / 2 - centerY * scale;
+    applyTransform();
+  }
+
+  function addChildNode() {
+    var map = getActiveMap();
+    var parent = map.nodes[selectedNodeId] || map.nodes[map.rootId];
+    pushHistory();
+
+    parent.collapsed = false;
+    var newId = uid();
+    var branchColor = parent.id === map.rootId
+      ? COLORS[(parent.children.length + 1) % COLORS.length]
+      : parent.color;
+
+    map.nodes[newId] = {
+      id: newId,
+      parentId: parent.id,
+      text: '새 아이디어',
+      color: branchColor,
+      memo: '',
+      photo: null,
+      memoOpen: false,
+      memoOffset: { dx: 115, dy: -32 },
+      collapsed: false,
+      children: [],
+      x: parent.x + 140,
+      y: parent.y + 60
+    };
+    parent.children.push(newId);
+    selectedNodeId = newId;
+    saveStore();
+    render();
+    openEditSheet(true);
+  }
+
+  function addSiblingNode() {
+    var map = getActiveMap();
+    var current = map.nodes[selectedNodeId];
+    if (!current || current.id === map.rootId) return;
+    var parent = map.nodes[current.parentId];
+    if (!parent) return;
+
+    pushHistory();
+    var newId = uid();
+    var idx = parent.children.indexOf(current.id);
+    var branchColor = parent.id === map.rootId
+      ? COLORS[(parent.children.length + 1) % COLORS.length]
+      : parent.color;
+
+    map.nodes[newId] = {
+      id: newId,
+      parentId: parent.id,
+      text: '새 항목',
+      color: branchColor,
+      memo: '',
+      photo: null,
+      memoOpen: false,
+      memoOffset: { dx: 115, dy: -32 },
+      collapsed: false,
+      children: [],
+      x: current.x,
+      y: current.y + 70
+    };
+    parent.children.splice(idx + 1, 0, newId);
+    selectedNodeId = newId;
+    saveStore();
+    render();
+    openEditSheet(true);
+  }
+
+  function deleteSelectedNode() {
+    var map = getActiveMap();
+    var target = map.nodes[selectedNodeId];
+    if (!target || target.id === map.rootId) return;
+
+    pushHistory();
+    var parent = map.nodes[target.parentId];
+    if (parent) {
+      parent.children = parent.children.filter(function(id) { return id !== target.id; });
+    }
+
+    function removeSubtree(nid) {
+      var n = map.nodes[nid];
+      if (!n) return;
+      for (var i = 0; i < n.children.length; i++) {
+        removeSubtree(n.children[i]);
+      }
+      delete map.nodes[nid];
+    }
+    removeSubtree(target.id);
+    selectedNodeId = parent ? parent.id : map.rootId;
+    saveStore();
+    render();
+  }
+
+  function toggleCollapseNode() {
+    var map = getActiveMap();
+    var target = map.nodes[selectedNodeId];
+    if (!target || target.children.length === 0) return;
+    pushHistory();
+    target.collapsed = !target.collapsed;
+    saveStore();
+    render();
+  }
+
+  var editSheet = document.getElementById('edit-sheet');
+  var editPanel = editSheet.querySelector('.sheet-panel');
+  var editDragOffset = { x: 0, y: 0 };
+  var inputNodeText = document.getElementById('input-node-text');
+  var inputNodeMemo = document.getElementById('input-node-memo');
+  var colorPalette = document.getElementById('color-palette');
+  var photoPreviewWrap = document.getElementById('photo-preview-wrap');
+  var photoPreviewImg = document.getElementById('photo-preview-img');
+  var selectedColor = COLORS[0];
+
+  (function setupEditPanelDrag() {
+    var handles = [editPanel.querySelector('.sheet-handle'), editPanel.querySelector('.sheet-header')];
+    var dragging = false;
+    var startX = 0, startY = 0;
+    var origX = 0, origY = 0;
+
+    handles.forEach(function(h) {
+      if (!h) return;
+      h.addEventListener('pointerdown', function(e) {
+        if (e.target.closest('button')) return;
+        e.preventDefault();
+        dragging = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        origX = editDragOffset.x;
+        origY = editDragOffset.y;
+        if (h.setPointerCapture) h.setPointerCapture(e.pointerId);
+      });
+      h.addEventListener('pointermove', function(e) {
+        if (!dragging) return;
+        var nextX = origX + (e.clientX - startX);
+        var nextY = origY + (e.clientY - startY);
+        var maxX = Math.max(0, (window.innerWidth - 120) / 2);
+        var minY = -10;
+        var maxY = Math.max(60, window.innerHeight - 140);
+        editDragOffset.x = Math.max(-maxX, Math.min(maxX, nextX));
+        editDragOffset.y = Math.max(minY, Math.min(maxY, nextY));
+        editPanel.style.transform = 'translate(' + editDragOffset.x + 'px, ' + editDragOffset.y + 'px)';
+      });
+      function stopDrag(e) {
+        if (!dragging) return;
+        dragging = false;
+        if (h.releasePointerCapture && e && e.pointerId !== undefined) {
+          try { h.releasePointerCapture(e.pointerId); } catch (err) {}
+        }
+      }
+      h.addEventListener('pointerup', stopDrag);
+      h.addEventListener('pointercancel', stopDrag);
+    });
+  })();
+
+  function openEditSheet(selectAll) {
+    var map = getActiveMap();
+    var node = map.nodes[selectedNodeId];
+    if (!node) return;
+
+    inputNodeText.value = node.text;
+    inputNodeMemo.value = node.memo || '';
+    selectedColor = node.color || COLORS[0];
+    tempPhotoData = node.photo || null;
+
+    document.getElementById('btn-sheet-delete').style.display = node.id === map.rootId ? 'none' : 'block';
+
+    colorPalette.innerHTML = '';
+    COLORS.forEach(function(c) {
+      var chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'color-chip' + (c === selectedColor ? ' active' : '');
+      chip.style.backgroundColor = c;
+      chip.addEventListener('click', function() {
+        selectedColor = c;
+        var all = colorPalette.querySelectorAll('.color-chip');
+        for (var j = 0; j < all.length; j++) all[j].classList.remove('active');
+        chip.classList.add('active');
+      });
+      colorPalette.appendChild(chip);
+    });
+
+    updatePhotoPreview();
+    clearPenPad();
+    editSheet.classList.add('open');
+    if (penPadWrap.classList.contains('open')) {
+      setTimeout(resizePenCanvas, 30);
+    }
+    setTimeout(function() {
+      inputNodeText.focus();
+      if (selectAll) inputNodeText.select();
+    }, 80);
+  }
+
+  function updatePhotoPreview() {
+    if (tempPhotoData) {
+      photoPreviewImg.src = tempPhotoData;
+      photoPreviewWrap.style.display = 'inline-block';
+    } else {
+      photoPreviewImg.src = '';
+      photoPreviewWrap.style.display = 'none';
+    }
+  }
+
+  function closeEditSheet() {
+    editSheet.classList.remove('open');
+  }
+
+  var penPadWrap = document.getElementById('pen-pad-wrap');
+  var penCanvas = document.getElementById('pen-canvas');
+  var penCtx = penCanvas.getContext('2d');
+  var penStatus = document.getElementById('pen-status');
+  var penCandidatesEl = document.getElementById('pen-candidates');
+  var penColor = '#0f172a';
+  var penStrokes = [];
+  var activePenStroke = null;
+  var penStartTime = 0;
+  var penLastTarget = 'title';
+
+  function resizePenCanvas() {
+    var rect = penCanvas.getBoundingClientRect();
+    var w = Math.max(240, rect.width || 300);
+    var h = 150;
+    var dpr = window.devicePixelRatio || 1;
+    penCanvas.width = w * dpr;
+    penCanvas.height = h * dpr;
+    penCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    redrawPenCanvas();
+  }
+
+  function redrawPenCanvas() {
+    var rect = penCanvas.getBoundingClientRect();
+    var w = rect.width || 300;
+    var h = 150;
+    penCtx.clearRect(0, 0, w, h);
+    penCtx.lineCap = 'round';
+    penCtx.lineJoin = 'round';
+    for (var i = 0; i < penStrokes.length; i++) {
+      var st = penStrokes[i];
+      if (st.xs.length === 0) continue;
+      penCtx.strokeStyle = st.color;
+      penCtx.lineWidth = st.width;
+      penCtx.beginPath();
+      penCtx.moveTo(st.xs[0], st.ys[0]);
+      if (st.xs.length === 1) {
+        penCtx.lineTo(st.xs[0] + 0.5, st.ys[0] + 0.5);
+      } else {
+        for (var j = 1; j < st.xs.length; j++) {
+          penCtx.lineTo(st.xs[j], st.ys[j]);
+        }
+      }
+      penCtx.stroke();
+    }
+  }
+
+  function clearPenPad() {
+    penStrokes = [];
+    activePenStroke = null;
+    penCandidatesEl.innerHTML = '';
+    penStatus.style.color = 'var(--text-sub)';
+    penStatus.textContent = '펜이나 마우스로 글씨를 쓰고 아래 버튼을 누르세요.';
+    redrawPenCanvas();
+  }
+
+  document.getElementById('btn-toggle-pen').addEventListener('click', function() {
+    penPadWrap.classList.toggle('open');
+    if (penPadWrap.classList.contains('open')) {
+      setTimeout(resizePenCanvas, 20);
+    }
+  });
+
+  document.querySelectorAll('.pen-color-dot').forEach(function(dot) {
+    dot.addEventListener('click', function() {
+      document.querySelectorAll('.pen-color-dot').forEach(function(d) { d.classList.remove('active'); });
+      dot.classList.add('active');
+      penColor = dot.getAttribute('data-pen-color') || '#0f172a';
+    });
+  });
+
+  document.getElementById('btn-pen-undo').addEventListener('click', function() {
+    penStrokes.pop();
+    redrawPenCanvas();
+  });
+
+  document.getElementById('btn-pen-clear').addEventListener('click', clearPenPad);
+
+  penCanvas.addEventListener('pointerdown', function(e) {
+    e.preventDefault();
+    var rect = penCanvas.getBoundingClientRect();
+    var x = e.clientX - rect.left;
+    var y = e.clientY - rect.top;
+    if (penStrokes.length === 0) penStartTime = Date.now();
+    var w = (e.pointerType === 'pen' && e.pressure > 0) ? Math.max(2, Math.min(5, e.pressure * 5.5)) : 2.8;
+    activePenStroke = { xs: [x], ys: [y], ts: [Date.now() - penStartTime], color: penColor, width: w };
+    penStrokes.push(activePenStroke);
+    redrawPenCanvas();
+    if (penCanvas.setPointerCapture) penCanvas.setPointerCapture(e.pointerId);
+  });
+
+  penCanvas.addEventListener('pointermove', function(e) {
+    if (!activePenStroke) return;
+    e.preventDefault();
+    var rect = penCanvas.getBoundingClientRect();
+    var x = e.clientX - rect.left;
+    var y = e.clientY - rect.top;
+    activePenStroke.xs.push(x);
+    activePenStroke.ys.push(y);
+    activePenStroke.ts.push(Date.now() - penStartTime);
+    redrawPenCanvas();
+  });
+
+  function endPenStroke(e) {
+    if (!activePenStroke) return;
+    activePenStroke = null;
+    if (penCanvas.releasePointerCapture && e && e.pointerId !== undefined) {
+      try { penCanvas.releasePointerCapture(e.pointerId); } catch (err) {}
+    }
+  }
+  penCanvas.addEventListener('pointerup', endPenStroke);
+  penCanvas.addEventListener('pointercancel', endPenStroke);
+
+  function applyRecognizedCandidates(cands, targetMode, modeLabel) {
+    var best = cands[0];
+    var prevMemoVal = inputNodeMemo.value;
+
+    function applyWord(word) {
+      if (targetMode === 'title') {
+        inputNodeText.value = word;
+      } else {
+        var base = prevMemoVal.trim();
+        inputNodeMemo.value = base ? (base + ' ' + word) : word;
+      }
+    }
+
+    applyWord(best);
+    penCandidatesEl.innerHTML = '';
+    cands.slice(0, 6).forEach(function(c) {
+      var chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'pen-cand-chip';
+      chip.textContent = c;
+      chip.addEventListener('click', function() {
+        applyWord(c);
+      });
+      penCandidatesEl.appendChild(chip);
+    });
+
+    penStrokes = [];
+    activePenStroke = null;
+    redrawPenCanvas();
+    penStatus.style.color = '#059669';
+    penStatus.textContent = '"' + best + '" 입력 완료! (' + modeLabel + ')';
+  }
+
+  function recognizePenViaGoogle(targetMode) {
+    var rect = penCanvas.getBoundingClientRect();
+    var ink = penStrokes.map(function(st) {
+      return [st.xs.map(Math.round), st.ys.map(Math.round), st.ts];
+    });
+    var payload = {
+      options: 'enable_pre_space',
+      requests: [{
+        writing_guide: {
+          writing_area_width: Math.round(rect.width || 300),
+          writing_area_height: 150
+        },
+        ink: ink,
+        language: 'ko'
+      }]
+    };
+    return fetch('https://inputtools.google.com/request?ime=handwriting&app=mobilesearch&cs=1&oe=UTF-8', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+      .then(function(res) { return res.json(); })
+      .then(function(data) {
+        if (!data || data[0] !== 'SUCCESS' || !data[1] || !data[1][0] || !data[1][0][1] || data[1][0][1].length === 0) {
+          throw new Error('글자를 인식하지 못했습니다.');
+        }
+        applyRecognizedCandidates(data[1][0][1], targetMode, '온라인 인식');
+      });
+  }
+
+  function recognizePenAndInsert(targetMode) {
+    if (penStrokes.length === 0) {
+      penStatus.style.color = 'var(--danger)';
+      penStatus.textContent = '먼저 캔버스에 펜으로 글씨를 적어 주세요.';
+      return;
+    }
+    penLastTarget = targetMode;
+    penStatus.style.color = 'var(--primary)';
+    penStatus.textContent = '손글씨를 글자로 변환하는 중...';
+
+    if (isLocalPcMode) {
+      var localPayload = {
+        strokes: penStrokes.map(function(st) {
+          return { xs: st.xs.map(Math.round), ys: st.ys.map(Math.round) };
+        })
+      };
+      fetch('/api/recognize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json; charset=utf-8' },
+        body: JSON.stringify(localPayload)
+      })
+        .then(function(res) {
+          if (!res.ok) throw new Error('로컬 인식기 오류');
+          return res.json();
+        })
+        .then(function(data) {
+          if (data && data.ok && Array.isArray(data.candidates) && data.candidates.length > 0) {
+            applyRecognizedCandidates(data.candidates, targetMode, '오프라인 PC 인식');
+          } else {
+            throw new Error('인식 결과 없음');
+          }
+        })
+        .catch(function() {
+          if (navigator.onLine) {
+            recognizePenViaGoogle(targetMode).catch(function(err) {
+              penStatus.style.color = 'var(--danger)';
+              penStatus.textContent = '변환 실패: ' + err.message;
+            });
+          } else {
+            penStatus.style.color = 'var(--danger)';
+            penStatus.textContent = '글자를 인식하지 못했습니다. 다시 크게 써보시거나 "손글씨 그대로 첨부"를 이용해 주세요.';
+          }
+        });
+      return;
+    }
+
+    if (!navigator.onLine) {
+      penStatus.style.color = 'var(--danger)';
+      penStatus.textContent = '오프라인 상태입니다. 아래 "손글씨 그대로 첨부"를 이용하거나 PC 설치 버전을 사용해 주세요.';
+      return;
+    }
+
+    recognizePenViaGoogle(targetMode).catch(function(err) {
+      penStatus.style.color = 'var(--danger)';
+      penStatus.textContent = '변환 실패: ' + err.message + ' (손글씨 그대로 첨부를 이용해 보세요)';
+    });
+  }
+
+  document.getElementById('btn-pen-to-title').addEventListener('click', function() {
+    recognizePenAndInsert('title');
+  });
+  document.getElementById('btn-pen-to-memo').addEventListener('click', function() {
+    recognizePenAndInsert('memo');
+  });
+  document.getElementById('btn-pen-to-photo').addEventListener('click', function() {
+    if (penStrokes.length === 0) {
+      penStatus.style.color = 'var(--danger)';
+      penStatus.textContent = '먼저 캔버스에 손글씨나 그림을 그려 주세요.';
+      return;
+    }
+    var rect = penCanvas.getBoundingClientRect();
+    var w = Math.round(rect.width || 300);
+    var h = 150;
+    var tmp = document.createElement('canvas');
+    tmp.width = w * 2;
+    tmp.height = h * 2;
+    var tctx = tmp.getContext('2d');
+    tctx.scale(2, 2);
+    tctx.fillStyle = '#fffef9';
+    tctx.fillRect(0, 0, w, h);
+    tctx.lineCap = 'round';
+    tctx.lineJoin = 'round';
+    penStrokes.forEach(function(st) {
+      if (st.xs.length === 0) return;
+      tctx.strokeStyle = st.color;
+      tctx.lineWidth = st.width;
+      tctx.beginPath();
+      tctx.moveTo(st.xs[0], st.ys[0]);
+      for (var j = 1; j < st.xs.length; j++) tctx.lineTo(st.xs[j], st.ys[j]);
+      tctx.stroke();
+    });
+    tempPhotoData = tmp.toDataURL('image/png');
+    updatePhotoPreview();
+    clearPenPad();
+    penStatus.style.color = '#059669';
+    penStatus.textContent = '손글씨가 메모 사진으로 첨부되었습니다!';
+  });
+
+  function saveEditSheet() {
+    var map = getActiveMap();
+    var node = map.nodes[selectedNodeId];
+    if (!node) return;
+
+    pushHistory();
+    var newText = inputNodeText.value.trim() || '제목 없음';
+    var newMemo = inputNodeMemo.value.trim();
+
+    node.text = newText;
+    if (node.id === map.rootId) {
+      map.title = newText;
+    }
+    node.color = selectedColor;
+    node.memo = newMemo;
+    node.photo = tempPhotoData;
+    node.memoOpen = !!(newMemo || tempPhotoData);
+
+    saveStore();
+    closeEditSheet();
+    render();
+  }
+
+  document.getElementById('input-node-photo').addEventListener('change', function(e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(ev) {
+      var img = new Image();
+      img.onload = function() {
+        var MAX_SIZE = 800;
+        var w = img.width;
+        var h = img.height;
+        if (w > MAX_SIZE || h > MAX_SIZE) {
+          if (w > h) {
+            h = Math.round((h * MAX_SIZE) / w);
+            w = MAX_SIZE;
+          } else {
+            w = Math.round((w * MAX_SIZE) / h);
+            h = MAX_SIZE;
+          }
+        }
+        var canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        var ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        tempPhotoData = canvas.toDataURL('image/jpeg', 0.78);
+        updatePhotoPreview();
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  });
+
+  document.getElementById('btn-remove-photo').addEventListener('click', function() {
+    tempPhotoData = null;
+    updatePhotoPreview();
+  });
+
+  document.getElementById('btn-clear-memo').addEventListener('click', function() {
+    inputNodeMemo.value = '';
+    tempPhotoData = null;
+    updatePhotoPreview();
+  });
+
+  document.getElementById('btn-edit-bible').addEventListener('click', function() {
+    bibleSheet.style.zIndex = '75';
+    openBibleSheet();
+  });
+
+  var layoutSheet = document.getElementById('layout-sheet');
+  function openLayoutSheet() {
+    var map = getActiveMap();
+    var container = document.getElementById('layout-options');
+    container.innerHTML = '';
+    LAYOUTS.forEach(function(item) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'option-item' + (map.layout === item.id ? ' active' : '');
+      btn.innerHTML =
+        '<div><span>' + item.name + '</span><span class="option-desc">' + item.desc + '</span></div>' +
+        '<span>' + (map.layout === item.id ? '✓' : '') + '</span>';
+      btn.addEventListener('click', function() {
+        pushHistory();
+        map.layout = item.id;
+        saveStore();
+        layoutSheet.classList.remove('open');
+        render();
+        if (item.id !== 'free') fitToScreen();
+      });
+      container.appendChild(btn);
+    });
+    layoutSheet.classList.add('open');
+  }
+
+  function deleteMapById(mapId) {
+    var target = store.maps.find(function(item) { return item.id === mapId; });
+    if (!target) return;
+    if (!confirm('"' + target.title + '" 마인드맵을 삭제하시겠습니까?')) return;
+    store.maps = store.maps.filter(function(item) { return item.id !== mapId; });
+    if (store.maps.length === 0) {
+      var fresh = createDefaultMap('나의 마인드맵');
+      store.maps.push(fresh);
+    }
+    if (store.activeMapId === mapId || !getActiveMap()) {
+      store.activeMapId = store.maps[0].id;
+      selectedNodeId = store.maps[0].rootId;
+      undoStack = [];
+      redoStack = [];
+      updateHistoryButtons();
+    }
+    saveStore();
+    render();
+    fitToScreen();
+  }
+
+  var mapsSheet = document.getElementById('maps-sheet');
+  var pendingMoveItem = null;
+
+  function formatFileSize(bytes) {
+    if (!bytes) return '0B';
+    if (bytes < 1024) return bytes + 'B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + 'KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + 'MB';
+  }
+
+  function renderFolderBreadcrumb() {
+    var bcEl = document.getElementById('folder-breadcrumb');
+    bcEl.innerHTML = '';
+    var chain = [];
+    var curId = currentFolderId;
+    while (curId) {
+      var f = store.folders.find(function(item) { return item.id === curId; });
+      if (!f) break;
+      chain.unshift(f);
+      curId = f.parentId || null;
+    }
+
+    var rootBtn = document.createElement('button');
+    rootBtn.type = 'button';
+    rootBtn.className = 'crumb-btn' + (currentFolderId === null ? ' current' : '');
+    rootBtn.textContent = '📁 전체 보관함';
+    rootBtn.addEventListener('click', function() {
+      currentFolderId = null;
+      pendingMoveItem = null;
+      openMapsSheet();
+    });
+    bcEl.appendChild(rootBtn);
+
+    chain.forEach(function(folder, idx) {
+      var sep = document.createElement('span');
+      sep.textContent = '›';
+      sep.style.color = 'var(--text-sub)';
+      bcEl.appendChild(sep);
+
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      var isLast = idx === chain.length - 1;
+      btn.className = 'crumb-btn' + (isLast ? ' current' : '');
+      btn.textContent = folder.name;
+      if (!isLast) {
+        btn.addEventListener('click', function() {
+          currentFolderId = folder.id;
+          pendingMoveItem = null;
+          openMapsSheet();
+        });
+      }
+      bcEl.appendChild(btn);
+    });
+  }
+
+  function openMapsSheet() {
+    ensureArchiveStructure();
+    if (currentFolderId && !store.folders.some(function(f) { return f.id === currentFolderId; })) {
+      currentFolderId = null;
+    }
+    renderFolderBreadcrumb();
+
+    var listEl = document.getElementById('maps-list');
+    listEl.innerHTML = '';
+
+    if (pendingMoveItem) {
+      var moveBox = document.createElement('div');
+      moveBox.style.cssText = 'padding:10px; margin-bottom:10px; border-radius:12px; background:var(--primary-light); border:1px solid var(--primary); display:flex; flex-direction:column; gap:8px;';
+      var moveTitle = document.createElement('div');
+      moveTitle.style.cssText = 'font-size:12.5px; font-weight:700; color:var(--primary);';
+      moveTitle.textContent = '"' + pendingMoveItem.name + '" 이동할 폴더 선택';
+      moveBox.appendChild(moveTitle);
+
+      var moveRow = document.createElement('div');
+      moveRow.style.cssText = 'display:flex; gap:6px; align-items:center;';
+      var sel = document.createElement('select');
+      sel.className = 'bible-select';
+      sel.style.flex = '1';
+      var optRoot = document.createElement('option');
+      optRoot.value = '';
+      optRoot.textContent = '📁 전체 보관함 (최상위)';
+      sel.appendChild(optRoot);
+      store.folders.forEach(function(f) {
+        var opt = document.createElement('option');
+        opt.value = f.id;
+        opt.textContent = '📁 ' + f.name;
+        sel.appendChild(opt);
+      });
+      sel.value = pendingMoveItem.currentFolderId || '';
+
+      var okBtn = document.createElement('button');
+      okBtn.type = 'button';
+      okBtn.className = 'memo-mini-btn';
+      okBtn.style.cssText = 'background:var(--primary); color:#fff; border-color:var(--primary); padding:6px 10px;';
+      okBtn.textContent = '이동';
+      okBtn.addEventListener('click', function() {
+        var destId = sel.value || null;
+        if (pendingMoveItem.type === 'map') {
+          var tm = store.maps.find(function(x) { return x.id === pendingMoveItem.id; });
+          if (tm) tm.folderId = destId;
+        } else if (pendingMoveItem.type === 'file') {
+          var tf = store.files.find(function(x) { return x.id === pendingMoveItem.id; });
+          if (tf) tf.folderId = destId;
+        }
+        pendingMoveItem = null;
+        saveStore();
+        openMapsSheet();
+      });
+
+      var cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'memo-mini-btn';
+      cancelBtn.style.padding = '6px 10px;';
+      cancelBtn.textContent = '취소';
+      cancelBtn.addEventListener('click', function() {
+        pendingMoveItem = null;
+        openMapsSheet();
+      });
+
+      moveRow.appendChild(sel);
+      moveRow.appendChild(okBtn);
+      moveRow.appendChild(cancelBtn);
+      moveBox.appendChild(moveRow);
+      listEl.appendChild(moveBox);
+    }
+
+    var subFolders = store.folders.filter(function(f) { return (f.parentId || null) === currentFolderId; });
+    var childMaps = store.maps.filter(function(m) { return (m.folderId || null) === currentFolderId; });
+    var childFiles = store.files.filter(function(f) { return (f.folderId || null) === currentFolderId; });
+
+    if (subFolders.length === 0 && childMaps.length === 0 && childFiles.length === 0) {
+      var emptyDiv = document.createElement('div');
+      emptyDiv.style.cssText = 'padding:22px 12px; text-align:center; color:var(--text-sub); font-size:13px;';
+      emptyDiv.textContent = '이 폴더가 비어 있습니다. 아래 버튼으로 새 폴더, 파일 보관 또는 마인드맵을 만들어 보세요.';
+      listEl.appendChild(emptyDiv);
+    }
+
+    subFolders.forEach(function(folder) {
+      var row = document.createElement('div');
+      row.className = 'map-item folder';
+
+      var label = document.createElement('div');
+      label.style.cssText = 'flex:1; cursor:pointer; font-weight:700; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
+      label.textContent = '📁 ' + folder.name;
+      label.addEventListener('click', function() {
+        currentFolderId = folder.id;
+        pendingMoveItem = null;
+        openMapsSheet();
+      });
+
+      var actions = document.createElement('div');
+      actions.className = 'item-actions';
+
+      var renBtn = document.createElement('button');
+      renBtn.type = 'button';
+      renBtn.className = 'memo-mini-btn';
+      renBtn.textContent = '이름';
+      renBtn.addEventListener('click', function() {
+        var nextName = prompt('폴더 이름을 입력하세요:', folder.name);
+        if (nextName && nextName.trim()) {
+          folder.name = nextName.trim();
+          saveStore();
+          openMapsSheet();
+        }
+      });
+
+      var delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'memo-mini-btn';
+      delBtn.style.cssText = 'color:#ef4444; border-color:#fecaca;';
+      delBtn.textContent = '삭제';
+      delBtn.addEventListener('click', function() {
+        if (!confirm('"' + folder.name + '" 폴더를 삭제하시겠습니까?\n(폴더 안의 마인드맵과 파일은 상위 폴더로 이동됩니다.)')) return;
+        var parentF = folder.parentId || null;
+        store.folders.forEach(function(f) { if (f.parentId === folder.id) f.parentId = parentF; });
+        store.maps.forEach(function(m) { if (m.folderId === folder.id) m.folderId = parentF; });
+        store.files.forEach(function(fl) { if (fl.folderId === folder.id) fl.folderId = parentF; });
+        store.folders = store.folders.filter(function(f) { return f.id !== folder.id; });
+        saveStore();
+        openMapsSheet();
+      });
+
+      actions.appendChild(renBtn);
+      actions.appendChild(delBtn);
+      row.appendChild(label);
+      row.appendChild(actions);
+      listEl.appendChild(row);
+    });
+
+    childMaps.forEach(function(m) {
+      var row = document.createElement('div');
+      row.className = 'map-item' + (m.id === store.activeMapId ? ' active' : '');
+
+      var label = document.createElement('div');
+      label.style.cssText = 'flex:1; cursor:pointer; font-weight:700; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
+      label.textContent = '🧠 ' + m.title;
+      label.addEventListener('click', function() {
+        store.activeMapId = m.id;
+        selectedNodeId = m.rootId;
+        undoStack = [];
+        redoStack = [];
+        updateHistoryButtons();
+        saveStore();
+        mapsSheet.classList.remove('open');
+        render();
+        fitToScreen();
+      });
+
+      var actions = document.createElement('div');
+      actions.className = 'item-actions';
+
+      var moveBtn = document.createElement('button');
+      moveBtn.type = 'button';
+      moveBtn.className = 'memo-mini-btn';
+      moveBtn.textContent = '이동';
+      moveBtn.addEventListener('click', function() {
+        pendingMoveItem = { type: 'map', id: m.id, name: m.title, currentFolderId: m.folderId || null };
+        openMapsSheet();
+      });
+
+      var delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'memo-mini-btn';
+      delBtn.style.cssText = 'color:#ef4444; border-color:#fecaca;';
+      delBtn.textContent = '삭제';
+      delBtn.addEventListener('click', function() {
+        deleteMapById(m.id);
+        openMapsSheet();
+      });
+
+      actions.appendChild(moveBtn);
+      actions.appendChild(delBtn);
+      row.appendChild(label);
+      row.appendChild(actions);
+      listEl.appendChild(row);
+    });
+
+    childFiles.forEach(function(file) {
+      var row = document.createElement('div');
+      row.className = 'map-item';
+
+      var isImg = file.type && file.type.indexOf('image/') === 0;
+      var label = document.createElement('div');
+      label.style.cssText = 'flex:1; cursor:pointer; font-weight:600; font-size:13.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
+      label.textContent = (isImg ? '🖼️ ' : '📄 ') + file.name + ' (' + formatFileSize(file.size) + ')';
+      label.addEventListener('click', function() {
+        if (isImg) {
+          openLightbox(file.dataUrl);
+        } else {
+          var a = document.createElement('a');
+          a.href = file.dataUrl;
+          a.download = file.name;
+          a.click();
+        }
+      });
+
+      var actions = document.createElement('div');
+      actions.className = 'item-actions';
+
+      var moveBtn = document.createElement('button');
+      moveBtn.type = 'button';
+      moveBtn.className = 'memo-mini-btn';
+      moveBtn.textContent = '이동';
+      moveBtn.addEventListener('click', function() {
+        pendingMoveItem = { type: 'file', id: file.id, name: file.name, currentFolderId: file.folderId || null };
+        openMapsSheet();
+      });
+
+      var delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'memo-mini-btn';
+      delBtn.style.cssText = 'color:#ef4444; border-color:#fecaca;';
+      delBtn.textContent = '삭제';
+      delBtn.addEventListener('click', function() {
+        if (!confirm('"' + file.name + '" 파일을 삭제하시겠습니까?')) return;
+        store.files = store.files.filter(function(item) { return item.id !== file.id; });
+        saveStore();
+        openMapsSheet();
+      });
+
+      actions.appendChild(moveBtn);
+      actions.appendChild(delBtn);
+      row.appendChild(label);
+      row.appendChild(actions);
+      listEl.appendChild(row);
+    });
+
+    mapsSheet.classList.add('open');
+  }
+
+  document.getElementById('btn-new-folder').addEventListener('click', function() {
+    var name = prompt('새 폴더 이름을 입력하세요:', '새 폴더');
+    if (!name || !name.trim()) return;
+    ensureArchiveStructure();
+    store.folders.push({
+      id: 'f_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+      name: name.trim(),
+      parentId: currentFolderId
+    });
+    saveStore();
+    openMapsSheet();
+  });
+
+  document.getElementById('input-archive-file').addEventListener('change', function(e) {
+    var files = e.target.files;
+    if (!files || files.length === 0) return;
+    ensureArchiveStructure();
+    var remaining = files.length;
+    for (var i = 0; i < files.length; i++) {
+      (function(file) {
+        if (!isLocalPcMode && file.size > 3 * 1024 * 1024) {
+          alert('"' + file.name + '" 파일이 3MB를 초과합니다. 브라우저 저장 공간 제한으로 인해 3MB 이하 파일만 보관을 권장합니다.');
+        }
+        var reader = new FileReader();
+        reader.onload = function(ev) {
+          store.files.push({
+            id: 'doc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+            name: file.name,
+            type: file.type || '',
+            size: file.size,
+            dataUrl: ev.target.result,
+            folderId: currentFolderId,
+            createdAt: Date.now()
+          });
+          remaining--;
+          if (remaining === 0) {
+            saveStore();
+            openMapsSheet();
+          }
+        };
+        reader.readAsDataURL(file);
+      })(files[i]);
+    }
+    e.target.value = '';
+  });
+
+  document.getElementById('btn-new-map').addEventListener('click', function() {
+    var newMap = createDefaultMap('새 마인드맵 ' + (store.maps.length + 1));
+    newMap.folderId = currentFolderId;
+    store.maps.push(newMap);
+    store.activeMapId = newMap.id;
+    selectedNodeId = newMap.rootId;
+    undoStack = [];
+    redoStack = [];
+    updateHistoryButtons();
+    saveStore();
+    mapsSheet.classList.remove('open');
+    render();
+    fitToScreen();
+  });
+
+  function drawRoundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  document.getElementById('btn-export-png').addEventListener('click', function() {
+    var map = getActiveMap();
+    computeLayout(map);
+    var nodes = Object.values(map.nodes);
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    nodes.forEach(function(n) {
+      minX = Math.min(minX, n.x - 130);
+      maxX = Math.max(maxX, n.x + 130);
+      minY = Math.min(minY, n.y - 60);
+      maxY = Math.max(maxY, n.y + 60);
+    });
+
+    var pad = 60;
+    var width = Math.max(600, maxX - minX + pad * 2);
+    var height = Math.max(400, maxY - minY + pad * 2);
+    var offsetX = -minX + pad;
+    var offsetY = -minY + pad;
+
+    var canvas = document.createElement('canvas');
+    canvas.width = width * 2;
+    canvas.height = height * 2;
+    var ctx = canvas.getContext('2d');
+    ctx.scale(2, 2);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, width, height);
+
+    nodes.forEach(function(n) {
+      if (n.collapsed) return;
+      n.children.forEach(function(cid) {
+        var c = map.nodes[cid];
+        if (!c) return;
+        ctx.beginPath();
+        ctx.moveTo(n.x + offsetX, n.y + offsetY);
+        var mx = (n.x + c.x) / 2 + offsetX;
+        ctx.bezierCurveTo(mx, n.y + offsetY, mx, c.y + offsetY, c.x + offsetX, c.y + offsetY);
+        ctx.strokeStyle = c.color || '#94a3b8';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      });
+    });
+
+    ctx.font = 'bold 14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    nodes.forEach(function(n) {
+      var nx = n.x + offsetX;
+      var ny = n.y + offsetY;
+      var textW = Math.max(84, ctx.measureText(n.text).width + 28);
+      var boxH = n.id === map.rootId ? 42 : 34;
+
+      ctx.fillStyle = n.id === map.rootId ? (n.color || '#2563eb') : '#ffffff';
+      ctx.strokeStyle = n.color || '#2563eb';
+      ctx.lineWidth = 2;
+      drawRoundRect(ctx, nx - textW / 2, ny - boxH / 2, textW, boxH, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = n.id === map.rootId ? '#ffffff' : '#0f172a';
+      ctx.fillText(n.text, nx, ny);
+    });
+
+    var link = document.createElement('a');
+    link.download = map.title + '.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    document.getElementById('more-sheet').classList.remove('open');
+  });
+
+  document.getElementById('btn-export-json').addEventListener('click', function() {
+    var map = getActiveMap();
+    var blob = new Blob([JSON.stringify(map, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = map.title + '_백업.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    document.getElementById('more-sheet').classList.remove('open');
+  });
+
+  document.getElementById('input-import-json').addEventListener('change', function(e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(ev) {
+      try {
+        var imported = JSON.parse(ev.target.result);
+        if (imported && imported.rootId && imported.nodes) {
+          imported.id = 'm_' + Date.now();
+          store.maps.push(imported);
+          store.activeMapId = imported.id;
+          selectedNodeId = imported.rootId;
+          saveStore();
+          document.getElementById('more-sheet').classList.remove('open');
+          render();
+          fitToScreen();
+        } else {
+          alert('올바른 마인드맵 백업 파일이 아닙니다.');
+        }
+      } catch (err) {
+        alert('파일을 읽는 중 오류가 발생했습니다.');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  });
+
+  function openLightbox(src) {
+    document.getElementById('lightbox-img').src = src;
+    document.getElementById('lightbox').classList.add('open');
+  }
+  document.getElementById('lightbox-close').addEventListener('click', function() {
+    document.getElementById('lightbox').classList.remove('open');
+  });
+  document.getElementById('lightbox').addEventListener('click', function(e) {
+    if (e.target.id === 'lightbox') document.getElementById('lightbox').classList.remove('open');
+  });
+
+  document.getElementById('btn-add-child').addEventListener('click', addChildNode);
+  document.getElementById('btn-add-sibling').addEventListener('click', addSiblingNode);
+  document.getElementById('btn-edit').addEventListener('click', function() { openEditSheet(false); });
+  document.getElementById('btn-collapse').addEventListener('click', toggleCollapseNode);
+  document.getElementById('btn-delete').addEventListener('click', deleteSelectedNode);
+
+  document.getElementById('btn-undo').addEventListener('click', undo);
+  document.getElementById('btn-redo').addEventListener('click', redo);
+  document.getElementById('btn-fit').addEventListener('click', fitToScreen);
+  document.getElementById('btn-layout').addEventListener('click', openLayoutSheet);
+  document.getElementById('btn-maps').addEventListener('click', openMapsSheet);
+  document.getElementById('btn-more').addEventListener('click', function() {
+    document.getElementById('more-sheet').classList.add('open');
+  });
+
+  document.getElementById('close-edit-sheet').addEventListener('click', closeEditSheet);
+  document.getElementById('btn-sheet-save').addEventListener('click', saveEditSheet);
+  document.getElementById('btn-sheet-delete').addEventListener('click', function() {
+    closeEditSheet();
+    deleteSelectedNode();
+  });
+
+  document.getElementById('close-layout-sheet').addEventListener('click', function() { layoutSheet.classList.remove('open'); });
+  document.getElementById('close-maps-sheet').addEventListener('click', function() { mapsSheet.classList.remove('open'); });
+  document.getElementById('close-more-sheet').addEventListener('click', function() { document.getElementById('more-sheet').classList.remove('open'); });
+
+  var GH_CONFIG_KEY = 'mindflow_gh_config_v1';
+  var githubSheet = document.getElementById('github-sheet');
+  var inputGhToken = document.getElementById('input-gh-token');
+  var inputGhRepo = document.getElementById('input-gh-repo');
+  var inputGhPath = document.getElementById('input-gh-path');
+  var inputGhAutoSync = document.getElementById('input-gh-autosync');
+  var ghStatus = document.getElementById('gh-status');
+  var btnCloudSync = document.getElementById('btn-cloud-sync');
+
+  function setGhStatus(msg, color) {
+    ghStatus.textContent = msg;
+    ghStatus.style.color = color || 'var(--text-sub)';
+  }
+
+  function getStoredGhConfig() {
+    try {
+      var raw = localStorage.getItem(GH_CONFIG_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return null;
+  }
+
+  function loadGhConfig() {
+    var cfg = getStoredGhConfig();
+    if (cfg) {
+      if (cfg.token) inputGhToken.value = cfg.token;
+      if (cfg.repo) inputGhRepo.value = cfg.repo;
+      if (cfg.path) inputGhPath.value = cfg.path;
+      inputGhAutoSync.checked = !!cfg.autoSync;
+    }
+    updateCloudSyncIcon();
+  }
+
+  function saveGhConfig() {
+    try {
+      localStorage.setItem(GH_CONFIG_KEY, JSON.stringify({
+        token: inputGhToken.value.trim(),
+        repo: inputGhRepo.value.trim(),
+        path: inputGhPath.value.trim(),
+        autoSync: !!inputGhAutoSync.checked
+      }));
+    } catch (e) {}
+    updateCloudSyncIcon();
+  }
+
+  function updateCloudSyncIcon(stateColor) {
+    var cfg = getStoredGhConfig();
+    if (stateColor) {
+      btnCloudSync.style.color = stateColor;
+    } else if (cfg && cfg.token && cfg.autoSync) {
+      btnCloudSync.style.color = '#059669';
+    } else {
+      btnCloudSync.style.color = 'var(--text)';
+    }
+  }
+
+  function scheduleGhAutoSave() {
+    var cfg = getStoredGhConfig();
+    if (!cfg || !cfg.token || !cfg.autoSync || !cfg.repo || !cfg.path) return;
+    if (!navigator.onLine) return;
+    if (ghAutoSaveTimer) clearTimeout(ghAutoSaveTimer);
+    updateCloudSyncIcon('var(--primary)');
+    ghAutoSaveTimer = setTimeout(function() {
+      var repo = cfg.repo.replace(/^https?:\/\/github\.com\//, '').replace(/\/$/, '');
+      var encodedPath = cfg.path.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/');
+      var apiUrl = 'https://api.github.com/repos/' + repo + '/contents/' + encodedPath;
+      var headers = {
+        'Authorization': 'token ' + cfg.token,
+        'Accept': 'application/vnd.github.v3+json',
+        'Content-Type': 'application/json'
+      };
+      fetch(apiUrl + '?t=' + Date.now(), { headers: headers, cache: 'no-store' })
+        .then(function(res) { return res.status === 404 ? null : (res.ok ? res.json() : null); })
+        .then(function(existing) {
+          var payload = {
+            message: 'Auto-sync MindFlow data',
+            content: utf8ToBase64(JSON.stringify(store, null, 2))
+          };
+          if (existing && existing.sha) payload.sha = existing.sha;
+          return fetch(apiUrl, { method: 'PUT', headers: headers, body: JSON.stringify(payload) });
+        })
+        .then(function(res) {
+          updateCloudSyncIcon(res && res.ok ? '#059669' : 'var(--danger)');
+        })
+        .catch(function() {
+          updateCloudSyncIcon('var(--danger)');
+        });
+    }, 2500);
+  }
+
+  function autoLoadFromGitHub() {
+    var cfg = getStoredGhConfig();
+    if (!cfg || !cfg.token || !cfg.autoSync || !cfg.repo || !cfg.path) return;
+    if (!navigator.onLine) return;
+    var repo = cfg.repo.replace(/^https?:\/\/github\.com\//, '').replace(/\/$/, '');
+    var encodedPath = cfg.path.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/');
+    var apiUrl = 'https://api.github.com/repos/' + repo + '/contents/' + encodedPath;
+    updateCloudSyncIcon('var(--primary)');
+    fetch(apiUrl + '?t=' + Date.now(), {
+      headers: { 'Authorization': 'token ' + cfg.token, 'Accept': 'application/vnd.github.v3+json' },
+      cache: 'no-store'
+    })
+      .then(function(res) { return res.ok ? res.json() : null; })
+      .then(function(file) {
+        if (!file || !file.content) { updateCloudSyncIcon('#059669'); return; }
+        var parsed = JSON.parse(base64ToUtf8(file.content));
+        if (parsed && Array.isArray(parsed.maps) && parsed.maps.length > 0) {
+          var localTs = store.updatedAt || 0;
+          var remoteTs = parsed.updatedAt || 0;
+          if (remoteTs > localTs) {
+            store = parsed;
+            if (!getActiveMap()) store.activeMapId = store.maps[0].id;
+            ensureArchiveStructure();
+            selectedNodeId = getActiveMap().rootId;
+            undoStack = [];
+            redoStack = [];
+            saveStore(true);
+            updateHistoryButtons();
+            render();
+            fitToScreen();
+          }
+        }
+        updateCloudSyncIcon('#059669');
+      })
+      .catch(function() {
+        updateCloudSyncIcon('var(--danger)');
+      });
+  }
+
+  function utf8ToBase64(str) {
+    var bytes = new TextEncoder().encode(str);
+    var bin = '';
+    for (var i = 0; i < bytes.length; i++) {
+      bin += String.fromCharCode(bytes[i]);
+    }
+    return btoa(bin);
+  }
+
+  function base64ToUtf8(b64) {
+    var bin = atob(b64.replace(/\s/g, ''));
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    return new TextDecoder('utf-8').decode(bytes);
+  }
+
+  function getGhParams() {
+    var token = inputGhToken.value.trim();
+    var repo = inputGhRepo.value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/$/, '');
+    var path = inputGhPath.value.trim().replace(/^\/+/, '');
+    if (!token) { setGhStatus('깃허브 토큰을 입력해 주세요.', 'var(--danger)'); return null; }
+    if (!repo || repo.indexOf('/') === -1) { setGhStatus('저장소를 "사용자명/저장소명" 형식으로 입력해 주세요.', 'var(--danger)'); return null; }
+    if (!path) { setGhStatus('저장 파일명을 입력해 주세요.', 'var(--danger)'); return null; }
+    saveGhConfig();
+    var encodedPath = path.split('/').map(encodeURIComponent).join('/');
+    return {
+      token: token,
+      url: 'https://api.github.com/repos/' + repo + '/contents/' + encodedPath
+    };
+  }
+
+  function openGithubSheet() {
+    document.getElementById('more-sheet').classList.remove('open');
+    loadGhConfig();
+    setGhStatus('');
+    githubSheet.classList.add('open');
+  }
+
+  document.getElementById('btn-open-github').addEventListener('click', openGithubSheet);
+  btnCloudSync.addEventListener('click', openGithubSheet);
+  inputGhAutoSync.addEventListener('change', function() {
+    saveGhConfig();
+    if (inputGhAutoSync.checked) {
+      autoLoadFromGitHub();
+    }
+  });
+
+  document.getElementById('close-github-sheet').addEventListener('click', function() {
+    githubSheet.classList.remove('open');
+  });
+
+  document.getElementById('btn-gh-save').addEventListener('click', function() {
+    var p = getGhParams();
+    if (!p) return;
+    var headers = {
+      'Authorization': 'token ' + p.token,
+      'Accept': 'application/vnd.github.v3+json',
+      'Content-Type': 'application/json'
+    };
+    setGhStatus('깃허브에 저장 중...', 'var(--primary)');
+    fetch(p.url + '?t=' + Date.now(), { headers: headers })
+      .then(function(res) {
+        if (res.status === 404) return null;
+        if (!res.ok) throw new Error('조회 실패 (' + res.status + ')');
+        return res.json();
+      })
+      .then(function(existing) {
+        var payload = {
+          message: 'Update MindFlow data',
+          content: utf8ToBase64(JSON.stringify(store, null, 2))
+        };
+        if (existing && existing.sha) payload.sha = existing.sha;
+        return fetch(p.url, {
+          method: 'PUT',
+          headers: headers,
+          body: JSON.stringify(payload)
+        });
+      })
+      .then(function(res) {
+        if (!res.ok) return res.json().then(function(err) { throw new Error(err.message || ('저장 실패 (' + res.status + ')')); });
+        return res.json();
+      })
+      .then(function() {
+        setGhStatus('깃허브 저장 완료! (' + new Date().toLocaleTimeString('ko-KR') + ')', '#059669');
+      })
+      .catch(function(err) {
+        setGhStatus('오류: ' + err.message, 'var(--danger)');
+      });
+  });
+
+  document.getElementById('btn-gh-load').addEventListener('click', function() {
+    var p = getGhParams();
+    if (!p) return;
+    var headers = {
+      'Authorization': 'token ' + p.token,
+      'Accept': 'application/vnd.github.v3+json'
+    };
+    setGhStatus('깃허브에서 불러오는 중...', 'var(--primary)');
+    fetch(p.url + '?t=' + Date.now(), { headers: headers, cache: 'no-store' })
+      .then(function(res) {
+        if (!res.ok) throw new Error('불러오기 실패 (' + res.status + ')');
+        return res.json();
+      })
+      .then(function(file) {
+        var jsonText = base64ToUtf8(file.content);
+        var parsed = JSON.parse(jsonText);
+        if (parsed && Array.isArray(parsed.maps) && parsed.maps.length > 0) {
+          store = parsed;
+          if (!getActiveMap()) store.activeMapId = store.maps[0].id;
+        } else if (parsed && parsed.rootId && parsed.nodes) {
+          parsed.id = parsed.id || ('m_' + Date.now());
+          store.maps.push(parsed);
+          store.activeMapId = parsed.id;
+        } else {
+          throw new Error('올바른 마인드맵 데이터가 아닙니다.');
+        }
+        ensureArchiveStructure();
+        currentFolderId = null;
+        undoStack = [];
+        redoStack = [];
+        selectedNodeId = getActiveMap().rootId;
+        saveStore();
+        updateHistoryButtons();
+        render();
+        fitToScreen();
+        setGhStatus('불러오기 완료! (마인드맵 ' + store.maps.length + '개)', '#059669');
+      })
+      .catch(function(err) {
+        setGhStatus('오류: ' + err.message, 'var(--danger)');
+      });
+  });
+
+  document.getElementById('btn-gh-delete').addEventListener('click', function() {
+    var p = getGhParams();
+    if (!p) return;
+    if (!confirm('깃허브 저장소에 저장된 "' + inputGhPath.value.trim() + '" 파일을 삭제하시겠습니까?')) return;
+    var headers = {
+      'Authorization': 'token ' + p.token,
+      'Accept': 'application/vnd.github.v3+json',
+      'Content-Type': 'application/json'
+    };
+    setGhStatus('깃허브 파일 삭제 중...', 'var(--primary)');
+    fetch(p.url + '?t=' + Date.now(), { headers: headers, cache: 'no-store' })
+      .then(function(res) {
+        if (res.status === 404) throw new Error('삭제할 파일이 깃허브에 없습니다.');
+        if (!res.ok) throw new Error('조회 실패 (' + res.status + ')');
+        return res.json();
+      })
+      .then(function(existing) {
+        return fetch(p.url, {
+          method: 'DELETE',
+          headers: headers,
+          body: JSON.stringify({
+            message: 'Delete MindFlow data',
+            sha: existing.sha
+          })
+        });
+      })
+      .then(function(res) {
+        if (!res.ok) return res.json().then(function(err) { throw new Error(err.message || ('삭제 실패 (' + res.status + ')')); });
+        setGhStatus('깃허브 파일 삭제 완료!', '#059669');
+      })
+      .catch(function(err) {
+        setGhStatus('오류: ' + err.message, 'var(--danger)');
+      });
+  });
+
+  document.getElementById('btn-delete-current-map').addEventListener('click', function() {
+    document.getElementById('more-sheet').classList.remove('open');
+    deleteMapById(store.activeMapId);
+  });
+
+  var BIBLE_BOOKS = [
+    { nr: 1, name: '창세기', abbr: '창', chapters: 50 },
+    { nr: 2, name: '출애굽기', abbr: '출', chapters: 40 },
+    { nr: 3, name: '레위기', abbr: '레', chapters: 27 },
+    { nr: 4, name: '민수기', abbr: '민', chapters: 36 },
+    { nr: 5, name: '신명기', abbr: '신', chapters: 34 },
+    { nr: 6, name: '여호수아', abbr: '수', chapters: 24 },
+    { nr: 7, name: '사사기', abbr: '삿', chapters: 21 },
+    { nr: 8, name: '룻기', abbr: '룻', chapters: 4 },
+    { nr: 9, name: '사무엘상', abbr: '삼상', chapters: 31 },
+    { nr: 10, name: '사무엘하', abbr: '삼하', chapters: 24 },
+    { nr: 11, name: '열왕기상', abbr: '왕상', chapters: 22 },
+    { nr: 12, name: '열왕기하', abbr: '왕하', chapters: 25 },
+    { nr: 13, name: '역대상', abbr: '대상', chapters: 29 },
+    { nr: 14, name: '역대하', abbr: '대하', chapters: 36 },
+    { nr: 15, name: '에스라', abbr: '스', chapters: 10 },
+    { nr: 16, name: '느헤미야', abbr: '느', chapters: 13 },
+    { nr: 17, name: '에스더', abbr: '에', chapters: 10 },
+    { nr: 18, name: '욥기', abbr: '욥', chapters: 42 },
+    { nr: 19, name: '시편', abbr: '시', chapters: 150 },
+    { nr: 20, name: '잠언', abbr: '잠', chapters: 31 },
+    { nr: 21, name: '전도서', abbr: '전', chapters: 12 },
+    { nr: 22, name: '아가', abbr: '아', chapters: 8 },
+    { nr: 23, name: '이사야', abbr: '사', chapters: 66 },
+    { nr: 24, name: '예레미야', abbr: '렘', chapters: 52 },
+    { nr: 25, name: '예레미야애가', abbr: '애', chapters: 5 },
+    { nr: 26, name: '에스겔', abbr: '겔', chapters: 48 },
+    { nr: 27, name: '다니엘', abbr: '단', chapters: 12 },
+    { nr: 28, name: '호세아', abbr: '호', chapters: 14 },
+    { nr: 29, name: '요엘', abbr: '욜', chapters: 3 },
+    { nr: 30, name: '아모스', abbr: '암', chapters: 9 },
+    { nr: 31, name: '오바댜', abbr: '옵', chapters: 1 },
+    { nr: 32, name: '요나', abbr: '욘', chapters: 4 },
+    { nr: 33, name: '미가', abbr: '미', chapters: 7 },
+    { nr: 34, name: '나훔', abbr: '나', chapters: 3 },
+    { nr: 35, name: '하박국', abbr: '합', chapters: 3 },
+    { nr: 36, name: '스바냐', abbr: '습', chapters: 3 },
+    { nr: 37, name: '학개', abbr: '학', chapters: 2 },
+    { nr: 38, name: '스가랴', abbr: '슥', chapters: 14 },
+    { nr: 39, name: '말라기', abbr: '말', chapters: 4 },
+    { nr: 40, name: '마태복음', abbr: '마', chapters: 28 },
+    { nr: 41, name: '마가복음', abbr: '막', chapters: 16 },
+    { nr: 42, name: '누가복음', abbr: '눅', chapters: 24 },
+    { nr: 43, name: '요한복음', abbr: '요', chapters: 21 },
+    { nr: 44, name: '사도행전', abbr: '행', chapters: 28 },
+    { nr: 45, name: '로마서', abbr: '롬', chapters: 16 },
+    { nr: 46, name: '고린도전서', abbr: '고전', chapters: 16 },
+    { nr: 47, name: '고린도후서', abbr: '고후', chapters: 13 },
+    { nr: 48, name: '갈라디아서', abbr: '갈', chapters: 6 },
+    { nr: 49, name: '에베소서', abbr: '엡', chapters: 6 },
+    { nr: 50, name: '빌립보서', abbr: '빌', chapters: 4 },
+    { nr: 51, name: '골로새서', abbr: '골', chapters: 4 },
+    { nr: 52, name: '데살로니가전서', abbr: '살전', chapters: 5 },
+    { nr: 53, name: '데살로니가후서', abbr: '살후', chapters: 3 },
+    { nr: 54, name: '디모데전서', abbr: '딤전', chapters: 6 },
+    { nr: 55, name: '디모데후서', abbr: '딤후', chapters: 4 },
+    { nr: 56, name: '디도서', abbr: '딛', chapters: 3 },
+    { nr: 57, name: '빌레몬서', abbr: '몬', chapters: 1 },
+    { nr: 58, name: '히브리서', abbr: '히', chapters: 13 },
+    { nr: 59, name: '야고보서', abbr: '약', chapters: 5 },
+    { nr: 60, name: '베드로전서', abbr: '벧전', chapters: 5 },
+    { nr: 61, name: '베드로후서', abbr: '벧후', chapters: 3 },
+    { nr: 62, name: '요한일서', abbr: '요일', chapters: 5 },
+    { nr: 63, name: '요한이서', abbr: '요이', chapters: 1 },
+    { nr: 64, name: '요한삼서', abbr: '요삼', chapters: 1 },
+    { nr: 65, name: '유다서', abbr: '유', chapters: 1 },
+    { nr: 66, name: '요한계시록', abbr: '계', chapters: 22 }
+  ];
+
+  var bibleSheet = document.getElementById('bible-sheet');
+  var selectBibleBook = document.getElementById('select-bible-book');
+  var selectBibleChapter = document.getElementById('select-bible-chapter');
+  var inputBibleQuery = document.getElementById('input-bible-query');
+  var bibleStatus = document.getElementById('bible-status');
+  var bibleVersesBox = document.getElementById('bible-verses-box');
+  var bibleCache = {};
+  var bibleFullJsonPromise = null;
+  var bibleFullData = null;
+
+  function insertBibleVerseToMemo(refTitle, verseText) {
+    var line = refTitle + ' ' + verseText;
+    if (editSheet.classList.contains('open')) {
+      var curMemo = inputNodeMemo.value.trim();
+      inputNodeMemo.value = curMemo ? (curMemo + '\n' + line) : line;
+      bibleSheet.classList.remove('open');
+      return;
+    }
+    var map = getActiveMap();
+    var target = map.nodes[selectedNodeId] || map.nodes[map.rootId];
+    if (!target) return;
+    pushHistory();
+    target.memo = (target.memo && target.memo.trim()) ? (target.memo.trim() + '\n' + line) : line;
+    target.memoOpen = true;
+    saveStore();
+    render();
+    bibleStatus.style.color = '#059669';
+    bibleStatus.textContent = '"' + refTitle + '" 말씀이 "' + target.text + '" 메모에 추가되었습니다.';
+  }
+
+  BIBLE_BOOKS.forEach(function(b) {
+    var opt = document.createElement('option');
+    opt.value = b.nr;
+    opt.textContent = b.name + ' (' + b.abbr + ')';
+    selectBibleBook.appendChild(opt);
+  });
+
+  function populateBibleChapters(bookNr, selectedChap) {
+    var book = BIBLE_BOOKS.find(function(b) { return b.nr === Number(bookNr); }) || BIBLE_BOOKS[0];
+    selectBibleChapter.innerHTML = '';
+    for (var c = 1; c <= book.chapters; c++) {
+      var opt = document.createElement('option');
+      opt.value = c;
+      opt.textContent = c + '장';
+      selectBibleChapter.appendChild(opt);
+    }
+    selectBibleChapter.value = Math.min(Number(selectedChap) || 1, book.chapters);
+  }
+
+  function addBibleVerseNode(title, verseText) {
+    var map = getActiveMap();
+    var parent = map.nodes[selectedNodeId] || map.nodes[map.rootId];
+    pushHistory();
+    parent.collapsed = false;
+    var newId = uid();
+    var branchColor = parent.id === map.rootId
+      ? COLORS[(parent.children.length + 1) % COLORS.length]
+      : parent.color;
+
+    map.nodes[newId] = {
+      id: newId,
+      parentId: parent.id,
+      text: title,
+      color: branchColor,
+      memo: verseText,
+      photo: null,
+      memoOpen: true,
+      memoOffset: { dx: 115, dy: -32 },
+      collapsed: false,
+      children: [],
+      x: parent.x + 140,
+      y: parent.y + 60
+    };
+    parent.children.push(newId);
+    selectedNodeId = newId;
+    saveStore();
+    render();
+    bibleStatus.style.color = '#059669';
+    bibleStatus.textContent = '"' + title + '" 노드가 마인드맵에 추가되었습니다.';
+  }
+
+  function renderBibleVerses(book, chapter, verses, hlStart, hlEnd) {
+    bibleVersesBox.innerHTML = '';
+    var firstHighlightEl = null;
+    verses.forEach(function(v) {
+      var item = document.createElement('div');
+      var isHl = hlStart && v.verse >= hlStart && v.verse <= (hlEnd || hlStart);
+      item.className = 'bible-verse-item' + (isHl ? ' highlight' : '');
+
+      var head = document.createElement('div');
+      head.className = 'bible-verse-head';
+
+      var num = document.createElement('span');
+      num.className = 'bible-verse-num';
+      num.textContent = book.name + ' ' + chapter + ':' + v.verse;
+
+      var btnWrap = document.createElement('div');
+      btnWrap.style.cssText = 'display:flex; gap:4px; flex-shrink:0;';
+
+      var memoAddBtn = document.createElement('button');
+      memoAddBtn.type = 'button';
+      memoAddBtn.className = 'bible-add-btn';
+      memoAddBtn.style.cssText = 'background:#fefce8; color:#ca8a04; border-color:#fde047;';
+      memoAddBtn.textContent = '메모에 넣기';
+      memoAddBtn.addEventListener('click', function() {
+        insertBibleVerseToMemo(book.name + ' ' + chapter + ':' + v.verse, v.text.trim());
+      });
+
+      var addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'bible-add-btn';
+      addBtn.textContent = '+ 노드로 추가';
+      addBtn.addEventListener('click', function() {
+        addBibleVerseNode(book.name + ' ' + chapter + ':' + v.verse, v.text.trim());
+      });
+
+      btnWrap.appendChild(memoAddBtn);
+      btnWrap.appendChild(addBtn);
+      head.appendChild(num);
+      head.appendChild(btnWrap);
+
+      var txt = document.createElement('div');
+      txt.className = 'bible-verse-text';
+      txt.textContent = v.text.trim();
+
+      item.appendChild(head);
+      item.appendChild(txt);
+      bibleVersesBox.appendChild(item);
+
+      if (isHl && !firstHighlightEl) firstHighlightEl = item;
+    });
+    if (firstHighlightEl) {
+      setTimeout(function() {
+        firstHighlightEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }, 40);
+    } else {
+      bibleVersesBox.scrollTop = 0;
+    }
+  }
+
+  function loadBibleChapter(bookNr, chapter, hlStart, hlEnd) {
+    var book = BIBLE_BOOKS.find(function(b) { return b.nr === Number(bookNr); }) || BIBLE_BOOKS[0];
+    var chap = Math.max(1, Math.min(Number(chapter) || 1, book.chapters));
+    selectBibleBook.value = book.nr;
+    populateBibleChapters(book.nr, chap);
+
+    var cacheKey = book.nr + '_' + chap;
+    if (bibleCache[cacheKey]) {
+      bibleStatus.style.color = 'var(--text-sub)';
+      bibleStatus.textContent = book.name + ' ' + chap + '장 (' + bibleCache[cacheKey].length + '절)';
+      renderBibleVerses(book, chap, bibleCache[cacheKey], hlStart, hlEnd);
+      return;
+    }
+
+    if (bibleFullData && bibleFullData[book.nr] && bibleFullData[book.nr][chap]) {
+      var memVerses = bibleFullData[book.nr][chap].map(function(txt, idx) {
+        return { verse: idx + 1, text: txt };
+      });
+      bibleCache[cacheKey] = memVerses;
+      bibleStatus.style.color = 'var(--text-sub)';
+      bibleStatus.textContent = book.name + ' ' + chap + '장 (' + memVerses.length + '절 · 오프라인)';
+      renderBibleVerses(book, chap, memVerses, hlStart, hlEnd);
+      return;
+    }
+
+    bibleStatus.style.color = 'var(--primary)';
+    bibleStatus.textContent = book.name + ' ' + chap + '장 불러오는 중...';
+    bibleVersesBox.innerHTML = '<div style="padding:20px; text-align:center; color:var(--text-sub); font-size:13px;">말씀을 불러오는 중입니다...</div>';
+
+    if (isLocalPcMode) {
+      fetch('/api/bible?book=' + book.nr + '&chap=' + chap)
+        .then(function(res) {
+          if (!res.ok) throw new Error('로컬 성경 데이터 없음');
+          return res.json();
+        })
+        .then(function(data) {
+          var verses = data.verses || [];
+          bibleCache[cacheKey] = verses;
+          bibleStatus.style.color = 'var(--text-sub)';
+          bibleStatus.textContent = book.name + ' ' + chap + '장 (' + verses.length + '절 · 오프라인)';
+          renderBibleVerses(book, chap, verses, hlStart, hlEnd);
+        })
+        .catch(function() {
+          fetch('https://api.getbible.net/v2/korean/' + book.nr + '/' + chap + '.json')
+            .then(function(res) { return res.json(); })
+            .then(function(data) {
+              var verses = data.verses || [];
+              bibleCache[cacheKey] = verses;
+              bibleStatus.style.color = 'var(--text-sub)';
+              bibleStatus.textContent = book.name + ' ' + chap + '장 (' + verses.length + '절)';
+              renderBibleVerses(book, chap, verses, hlStart, hlEnd);
+            })
+            .catch(function(err) {
+              bibleStatus.style.color = 'var(--danger)';
+              bibleStatus.textContent = '불러오기 오류: ' + err.message;
+              bibleVersesBox.innerHTML = '<div style="padding:20px; text-align:center; color:var(--danger); font-size:13px;">성경 본문을 불러오지 못했습니다.</div>';
+            });
+        });
+      return;
+    }
+
+    if (!bibleFullJsonPromise) {
+      bibleFullJsonPromise = fetch('bible_ko.json')
+        .then(function(res) {
+          if (!res.ok) throw new Error('no local bible_ko.json');
+          return res.json();
+        })
+        .then(function(allData) {
+          bibleFullData = allData;
+          return allData;
+        })
+        .catch(function() { return null; });
+    }
+
+    bibleFullJsonPromise.then(function(allData) {
+      if (allData && allData[book.nr] && allData[book.nr][chap]) {
+        var verses = allData[book.nr][chap].map(function(txt, idx) {
+          return { verse: idx + 1, text: txt };
+        });
+        bibleCache[cacheKey] = verses;
+        bibleStatus.style.color = 'var(--text-sub)';
+        bibleStatus.textContent = book.name + ' ' + chap + '장 (' + verses.length + '절 · 오프라인)';
+        renderBibleVerses(book, chap, verses, hlStart, hlEnd);
+        return;
+      }
+      return fetch('https://api.getbible.net/v2/korean/' + book.nr + '/' + chap + '.json')
+        .then(function(res) {
+          if (!res.ok) throw new Error('조회 실패 (' + res.status + ')');
+          return res.json();
+        })
+        .then(function(data) {
+          var verses = data.verses || [];
+          bibleCache[cacheKey] = verses;
+          bibleStatus.style.color = 'var(--text-sub)';
+          bibleStatus.textContent = book.name + ' ' + chap + '장 (' + verses.length + '절)';
+          renderBibleVerses(book, chap, verses, hlStart, hlEnd);
+        })
+        .catch(function(err) {
+          bibleStatus.style.color = 'var(--danger)';
+          bibleStatus.textContent = '불러오기 오류: ' + err.message;
+          bibleVersesBox.innerHTML = '<div style="padding:20px; text-align:center; color:var(--danger); font-size:13px;">성경 본문을 불러오지 못했습니다.</div>';
+        });
+    });
+  }
+
+  function searchBibleQuery() {
+    var raw = inputBibleQuery.value.trim();
+    if (!raw) return;
+    var cleaned = raw.replace(/\s+/g, '');
+    var m = cleaned.match(/^([가-힣]+)(\d+)(?:장)?(?:[:\-](\d+)(?:[-~](\d+))?절?)?$/);
+    if (!m) {
+      bibleStatus.style.color = 'var(--danger)';
+      bibleStatus.textContent = '예: "요한복음 3:16", "시 23:1-6", "창 1" 형식으로 입력해 주세요.';
+      return;
+    }
+    var bookQuery = m[1];
+    var chap = parseInt(m[2], 10);
+    var vStart = m[3] ? parseInt(m[3], 10) : null;
+    var vEnd = m[4] ? parseInt(m[4], 10) : vStart;
+
+    var matched = BIBLE_BOOKS.find(function(b) { return b.name === bookQuery || b.abbr === bookQuery; })
+      || BIBLE_BOOKS.find(function(b) { return b.name.indexOf(bookQuery) === 0; });
+    if (!matched) {
+      bibleStatus.style.color = 'var(--danger)';
+      bibleStatus.textContent = '"' + bookQuery + '"에 해당하는 성경을 찾지 못했습니다.';
+      return;
+    }
+    loadBibleChapter(matched.nr, chap, vStart, vEnd);
+  }
+
+  function openBibleSheet() {
+    document.getElementById('more-sheet').classList.remove('open');
+    bibleSheet.classList.add('open');
+    if (bibleVersesBox.querySelectorAll('.bible-verse-item').length === 0) {
+      loadBibleChapter(1, 1);
+    }
+  }
+
+  document.getElementById('btn-bible').addEventListener('click', openBibleSheet);
+  document.getElementById('btn-open-bible').addEventListener('click', openBibleSheet);
+  document.getElementById('close-bible-sheet').addEventListener('click', function() {
+    bibleSheet.classList.remove('open');
+  });
+  document.getElementById('btn-bible-search').addEventListener('click', searchBibleQuery);
+  selectBibleBook.addEventListener('change', function() {
+    loadBibleChapter(selectBibleBook.value, 1);
+  });
+  selectBibleChapter.addEventListener('change', function() {
+    loadBibleChapter(selectBibleBook.value, selectBibleChapter.value);
+  });
+
+  [editSheet, layoutSheet, mapsSheet, document.getElementById('more-sheet'), githubSheet, bibleSheet].forEach(function(backdrop) {
+    backdrop.addEventListener('click', function(e) {
+      if (e.target === backdrop) backdrop.classList.remove('open');
+    });
+  });
+
+  window.addEventListener('keydown', function(e) {
+    if (editSheet.classList.contains('open')) {
+      if (e.key === 'Enter' && document.activeElement === inputNodeText) {
+        e.preventDefault();
+        saveEditSheet();
+      } else if (e.key === 'Escape') {
+        closeEditSheet();
+      }
+      return;
+    }
+    if (githubSheet.classList.contains('open')) {
+      if (e.key === 'Escape') {
+        githubSheet.classList.remove('open');
+      }
+      return;
+    }
+    if (bibleSheet.classList.contains('open')) {
+      if (e.key === 'Enter' && document.activeElement === inputBibleQuery) {
+        e.preventDefault();
+        searchBibleQuery();
+      } else if (e.key === 'Escape') {
+        bibleSheet.classList.remove('open');
+      }
+      return;
+    }
+    if (pdfModal.classList.contains('open')) {
+      if (e.key === 'Escape') {
+        pdfModal.classList.remove('open');
+      }
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      undo();
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+      e.preventDefault();
+      redo();
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      addChildNode();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      addSiblingNode();
+    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault();
+      deleteSelectedNode();
+    }
+  });
+
+  var pdfModal = document.getElementById('pdf-preview-modal');
+  var pdfPaperContent = document.getElementById('pdf-paper-content');
+  var lastSummaryPlainText = '';
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function openPdfPreview() {
+    document.getElementById('more-sheet').classList.remove('open');
+    var map = getActiveMap();
+    var root = map.nodes[map.rootId];
+    if (!root) return;
+
+    var items = [];
+    var memoCount = 0;
+    var photoCount = 0;
+    var maxDepth = 0;
+
+    function walk(nodeId, depth, numPrefix) {
+      var n = map.nodes[nodeId];
+      if (!n) return;
+      if (depth > maxDepth) maxDepth = depth;
+      if (n.memo && n.memo.trim()) memoCount++;
+      if (n.photo) photoCount++;
+      items.push({ node: n, depth: depth, num: numPrefix });
+      for (var i = 0; i < n.children.length; i++) {
+        var childNum = depth === 0 ? String(i + 1) : (numPrefix + '.' + (i + 1));
+        walk(n.children[i], depth + 1, childNum);
+      }
+    }
+    walk(map.rootId, 0, '');
+
+    var mainBranches = root.children.map(function(cid) {
+      return map.nodes[cid] ? map.nodes[cid].text : '';
+    }).filter(Boolean);
+
+    var branchSummaryText = mainBranches.length > 0
+      ? ('"' + mainBranches.slice(0, 5).join('", "') + '"' + (mainBranches.length > 5 ? ' 외 ' + (mainBranches.length - 5) + '개' : ''))
+      : '하위 주제 없음';
+
+    var summaryParagraph = '『' + map.title + '』 마인드맵은 ' + branchSummaryText +
+      ' 등 총 ' + mainBranches.length + '개의 핵심 가지로 구성되어 있으며, ' +
+      '전체 ' + items.length + '개의 아이디어 노드(최대 ' + (maxDepth + 1) + '단계)와 ' +
+      memoCount + '개의 상세 메모' + (photoCount > 0 ? ', ' + photoCount + '장의 첨부 이미지' : '') + '를 포함하고 있습니다.';
+
+    var html = '';
+    html += '<div class="pdf-doc-header">';
+    html += '<h1 class="pdf-doc-title">' + escapeHtml(map.title) + ' — 요약 보고서</h1>';
+    html += '<div class="pdf-doc-meta">생성일시: ' + new Date().toLocaleString('ko-KR') + ' · MindFlow</div>';
+    html += '</div>';
+
+    html += '<div class="pdf-stats-grid">';
+    html += '<div class="pdf-stat-card"><div class="pdf-stat-val">' + items.length + '</div><div class="pdf-stat-lbl">전체 노드</div></div>';
+    html += '<div class="pdf-stat-card"><div class="pdf-stat-val">' + mainBranches.length + '</div><div class="pdf-stat-lbl">핵심 주제</div></div>';
+    html += '<div class="pdf-stat-card"><div class="pdf-stat-val">' + memoCount + '</div><div class="pdf-stat-lbl">상세 메모</div></div>';
+    html += '<div class="pdf-stat-card"><div class="pdf-stat-val">' + (maxDepth + 1) + '단계</div><div class="pdf-stat-lbl">계층 깊이</div></div>';
+    html += '</div>';
+
+    html += '<div class="pdf-summary-box"><strong>핵심 요약</strong><br/>' + escapeHtml(summaryParagraph) + '</div>';
+    html += '<div class="pdf-section-title">계층별 상세 내용</div>';
+
+    var plainLines = [
+      '[' + map.title + ' - 요약 보고서]',
+      '생성일시: ' + new Date().toLocaleString('ko-KR'),
+      '',
+      '■ 핵심 요약',
+      summaryParagraph,
+      '',
+      '■ 계층별 상세 내용'
+    ];
+
+    items.forEach(function(it) {
+      var n = it.node;
+      var indent = Math.min(it.depth * 18, 90);
+      var fontSize = it.depth === 0 ? '15.5px' : (it.depth === 1 ? '14px' : '13px');
+      var labelPrefix = it.num ? (it.num + '. ') : '[중심 주제] ';
+
+      html += '<div class="pdf-outline-item" style="margin-left:' + indent + 'px;">';
+      html += '<div class="pdf-outline-head" style="font-size:' + fontSize + ';">';
+      html += '<span class="pdf-dot" style="background:' + escapeHtml(n.color || '#2563eb') + ';"></span>';
+      html += '<span>' + escapeHtml(labelPrefix + n.text) + '</span>';
+      html += '</div>';
+      if (n.memo && n.memo.trim()) {
+        html += '<div class="pdf-outline-memo">' + escapeHtml(n.memo.trim()) + '</div>';
+      }
+      if (n.photo) {
+        html += '<img class="pdf-outline-img" src="' + n.photo + '" alt="첨부 이미지" />';
+      }
+      html += '</div>';
+
+      var pad = new Array(it.depth + 1).join('  ');
+      plainLines.push(pad + labelPrefix + n.text);
+      if (n.memo && n.memo.trim()) {
+        plainLines.push(pad + '  - 메모: ' + n.memo.trim().replace(/\n+/g, ' '));
+      }
+    });
+
+    lastSummaryPlainText = plainLines.join('\n');
+    pdfPaperContent.innerHTML = html;
+    pdfModal.classList.add('open');
+    pdfModal.scrollTop = 0;
+  }
+
+  document.getElementById('btn-pdf-preview').addEventListener('click', openPdfPreview);
+  document.getElementById('close-pdf-preview').addEventListener('click', function() {
+    pdfModal.classList.remove('open');
+  });
+  document.getElementById('btn-print-pdf').addEventListener('click', function() {
+    window.print();
+  });
+  document.getElementById('btn-copy-summary').addEventListener('click', function() {
+    if (!lastSummaryPlainText) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(lastSummaryPlainText).then(function() {
+        alert('요약 내용이 클립보드에 복사되었습니다!');
+      }).catch(function() {
+        alert('복사에 실패했습니다.');
+      });
+    } else {
+      alert('이 브라우저에서는 자동 복사가 지원되지 않습니다.');
+    }
+  });
+
+  loadStore();
+  loadGhConfig();
+  selectedNodeId = getActiveMap().rootId;
+  render();
+  setTimeout(fitToScreen, 60);
+  autoLoadFromGitHub();
+
+  document.addEventListener('visibilitychange', function() {
+    if (document.visibilityState === 'visible') {
+      autoLoadFromGitHub();
+    }
+  });
+
+  if (!isLocalPcMode && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(function() {});
+  }
+})();
+</script>
+</body>
+</html>
