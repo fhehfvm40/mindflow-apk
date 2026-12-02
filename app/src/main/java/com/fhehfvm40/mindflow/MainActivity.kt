@@ -2,7 +2,10 @@ package com.fhehfvm40.mindflow
 
 import android.annotation.SuppressLint
 import android.app.DownloadManager
+import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
@@ -10,6 +13,8 @@ import android.webkit.CookieManager
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -42,6 +47,22 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun isNetworkAvailable(): Boolean {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val net = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(net) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    private fun assetResponse(assetName: String, mimeType: String): WebResourceResponse? {
+        return try {
+            val stream = assets.open(assetName)
+            WebResourceResponse(mimeType, "UTF-8", stream)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,6 +84,23 @@ class MainActivity : AppCompatActivity() {
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
 
         webView.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(
+                view: WebView?,
+                request: WebResourceRequest?
+            ): WebResourceResponse? {
+                val url = request?.url?.toString() ?: return null
+                if (url.startsWith("https://fhehfvm40.github.io/-/bible_ko.json")) {
+                    return assetResponse("bible_ko.json", "application/json")
+                }
+                if (!isNetworkAvailable() && (url == "https://fhehfvm40.github.io/-/" || url.startsWith("https://fhehfvm40.github.io/-/index.html"))) {
+                    return assetResponse("index.html", "text/html")
+                }
+                if (!isNetworkAvailable() && url.startsWith("https://fhehfvm40.github.io/-/manifest.json")) {
+                    return assetResponse("manifest.json", "application/json")
+                }
+                return super.shouldInterceptRequest(view, request)
+            }
+
             override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
                 if (url != null && !url.startsWith("https://fhehfvm40.github.io/")) {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
@@ -126,7 +164,9 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        webView.clearCache(true)
+        if (isNetworkAvailable()) {
+            webView.clearCache(true)
+        }
         webView.loadUrl("https://fhehfvm40.github.io/-/")
     }
 }
